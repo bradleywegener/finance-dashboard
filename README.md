@@ -8,6 +8,9 @@ Budget limits are stored as daily amounts so switching periods preserves the
 same allowance. Monthly amounts use 365 ÷ 12 days, while each calendar month's
 active limit is adjusted to its actual length.
 
+The budget page also annualizes recurring expenses and shows their equivalent
+cost for the selected budget period.
+
 ## Run locally
 
 Open `index.html` in a modern browser. The app has no build step or external

@@ -209,14 +209,22 @@
 
       <section class="view" id="view-budgets">
         <div class="section-head"><div><h2>Budgets</h2><p class="section-subtitle" id="budget-page-cycle">Track your spending by category and budget period</p></div><button class="btn btn-primary" data-open="budget-dialog">＋ Set budget</button></div>
-        <article class="card">
-          <div class="toolbar">
-            <div class="field"><label for="budget-period">Budget period</label><select id="budget-period"><option value="weekly">Weekly</option><option value="fortnightly">Fortnightly</option><option value="monthly">Monthly</option></select></div>
-            <div class="field" id="cycle-anchor-field"><label for="cycle-anchor">Budget period starts on</label><input id="cycle-anchor" type="date"></div>
-          </div>
-          <p class="notice" id="budget-period-note"></p>
-          <div id="budget-list"></div>
-        </article>
+        <div class="grid two-col">
+          <article class="card">
+            <div class="toolbar">
+              <div class="field"><label for="budget-period">Budget period</label><select id="budget-period"><option value="weekly">Weekly</option><option value="fortnightly">Fortnightly</option><option value="monthly">Monthly</option></select></div>
+              <div class="field" id="cycle-anchor-field"><label for="cycle-anchor">Budget period starts on</label><input id="cycle-anchor" type="date"></div>
+            </div>
+            <p class="notice" id="budget-period-note"></p>
+            <div id="budget-list"></div>
+          </article>
+          <article class="card">
+            <div class="section-head"><div><h2>Recurring expenses</h2><p class="section-subtitle" id="budget-recurring-subtitle"></p></div></div>
+            <div id="budget-recurring-list"></div>
+            <div class="summary-strip"><span id="budget-recurring-total-label"></span><strong id="budget-recurring-total">$0.00</strong></div>
+            <p class="notice">Each expense is annualized, converted to a daily cost, then multiplied by the selected budget period.</p>
+          </article>
+        </div>
       </section>
 
       <section class="view" id="view-recurring">
@@ -366,6 +374,11 @@
       function budgetPeriodLimit(budget, range) {
         const days = daysBetween(range.start, range.end) + 1;
         return Math.round(budget.dailyAmount * days * 100) / 100;
+      }
+      function recurringBudgetAmount(transaction) {
+        const periodsPerYear = { weekly: 52, fortnightly: 26, monthly: 12, quarterly: 4, yearly: 1 };
+        const annualAmount = Number(transaction.amount) * periodsPerYear[transaction.frequency];
+        return Math.round(annualAmount / 365 * budgetPeriodDays(state.budgetPeriod) * 100) / 100;
       }
       function fmt(value) {
         return new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(value);
@@ -541,6 +554,21 @@
           const left = Math.max(0, limit - spent);
           return '<div class="budget-row"><div class="budget-meta"><strong>' + escapeHtml(b.category) + '</strong><span>' + fmt(spent) + ' spent · ' + (spent > limit ? fmt(spent-limit) + ' over' : fmt(left) + ' left') + ' of ' + fmt(limit) + '</span><button class="delete-btn" data-delete-budget="' + escapeHtml(b.category) + '" aria-label="Remove budget">×</button></div><div class="progress"><i class="' + (spent > limit ? "over" : "") + '" style="width:' + pct + '%"></i></div></div>';
         }).join("") : '<div class="empty">No budgets yet. Set one to keep a category on track.</div>';
+        renderBudgetRecurring();
+      }
+      function renderBudgetRecurring() {
+        const expenses = state.recurring.filter(r => r.type === "Expense").sort((a, b) => nextDue(a).localeCompare(nextDue(b)));
+        let total = 0;
+        const periodName = budgetPeriodName(state.budgetPeriod);
+        document.getElementById("budget-recurring-subtitle").textContent = "Equivalent cost per " + periodName;
+        document.getElementById("budget-recurring-total-label").textContent = "Total per " + periodName;
+        document.getElementById("budget-recurring-list").innerHTML = expenses.length ? expenses.map(r => {
+          const amount = recurringBudgetAmount(r);
+          total += amount;
+          const cadence = r.frequency.charAt(0).toUpperCase() + r.frequency.slice(1);
+          return '<div class="account-row"><div><div class="account-name">' + escapeHtml(r.description) + '</div><div class="account-type">' + escapeHtml(r.category || "Expense") + ' · ' + fmt(Number(r.amount)) + ' ' + escapeHtml(cadence) + ' · Next ' + prettyDate(nextDue(r)) + '</div></div><div><div class="account-balance">' + fmt(amount) + '</div><div class="account-rate">per ' + periodName + '</div></div></div>';
+        }).join("") : '<div class="empty">No recurring expenses to include.</div>';
+        document.getElementById("budget-recurring-total").textContent = fmt(total);
       }
       function recurringRow(r) {
         return '<div class="account-row"><div><div class="account-name">' + escapeHtml(r.description) + '</div><div class="account-type">' + escapeHtml(r.category || r.type) + ' · ' + escapeHtml(r.frequency) + ' · ' + prettyDate(nextDue(r)) + '</div></div><div class="account-balance">' + (r.type === "Income" ? "+" : "−") + fmt(Number(r.amount)) + '</div></div>';
