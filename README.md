@@ -31,5 +31,9 @@ on the local file or another origin does not automatically transfer to the
 GitHub Pages site. Avoid entering sensitive financial information on a shared
 or untrusted device, and do not commit personal data to this repository.
 
+Use **Import / export** in the dashboard to move data between browsers. Backups
+are unencrypted JSON files containing financial data; store and transfer them
+securely. Importing replaces the current browser's data after confirmation.
+
 The starter dashboard contains illustrative sample entries. Replace or delete
 them in the app as needed.

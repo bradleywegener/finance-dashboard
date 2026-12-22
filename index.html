@@ -106,6 +106,7 @@
     .delete-btn { border: 0; background: transparent; color: #a2aaa3; font-size: 17px; padding: 2px 5px; }
     .delete-btn:hover { color: var(--red); }
     .notice { color: var(--muted); font-size: 11px; line-height: 1.5; margin-top: 12px; }
+    .transfer-status.error { color: var(--red); }
     .report-total { font-size: 24px; font-weight: 720; letter-spacing: -.8px; margin-top: 4px; }
     @media (max-width: 900px) {
       .shell { grid-template-columns: 190px minmax(0, 1fr); }
@@ -141,6 +142,7 @@
         <button class="nav-link" data-view="budgets"><span class="nav-icon">◷</span>Budgets</button>
         <button class="nav-link" data-view="recurring"><span class="nav-icon">⟳</span>Recurring</button>
         <button class="nav-link" data-view="accounts"><span class="nav-icon">▣</span>Accounts</button>
+        <button class="nav-link" data-view="data"><span class="nav-icon">⇄</span>Import / export</button>
       </nav>
       <div class="sidebar-bottom">A clearer view of your money.<br>All data stays in this browser.</div>
     </aside>
@@ -240,6 +242,23 @@
         <div class="grid stats" id="accounts-summary"></div>
         <div class="grid two-col" id="accounts-list"></div>
       </section>
+
+      <section class="view" id="view-data">
+        <div class="section-head"><div><h2>Import / export</h2><p class="section-subtitle">Move your dashboard data between browsers and devices</p></div></div>
+        <div class="grid two-col">
+          <article class="card">
+            <div class="section-head"><div><h2>Export a backup</h2><p class="section-subtitle">Download your accounts, transactions, budgets, and recurring schedules as a JSON file.</p></div></div>
+            <button class="btn btn-primary" id="export-data">Download backup</button>
+            <p class="notice">Keep the downloaded file somewhere secure. It contains your financial data and is not encrypted.</p>
+          </article>
+          <article class="card">
+            <div class="section-head"><div><h2>Import a backup</h2><p class="section-subtitle">Choose a Ledger JSON backup created by this dashboard.</p></div></div>
+            <div class="field"><label for="import-file">Backup file</label><input id="import-file" type="file" accept=".json,application/json"></div>
+            <p class="notice">Import replaces all data in this browser after confirmation. Export the current data first if you may need it later.</p>
+          </article>
+        </div>
+        <p id="transfer-status" class="notice transfer-status" role="status" aria-live="polite"></p>
+      </section>
     </main>
   </div>
 
@@ -304,6 +323,8 @@
     (function () {
       "use strict";
       const STORAGE_KEY = "ledger-finance-dashboard-v1";
+      const BACKUP_FORMAT = "ledger-finance-dashboard";
+      const BACKUP_VERSION = 1;
       const DEFAULT_CATEGORIES = ["Housing", "Groceries", "Utilities", "Transport", "Subscriptions", "Health", "Dining", "Salary", "Freelance", "Other"];
       const today = new Date();
       const isoToday = localDate(today);
@@ -352,9 +373,138 @@
           cycleAnchor: value.cycleAnchor || isoToday
         };
       }
+      function isValidDateString(value) {
+        if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const date = new Date(value + "T12:00:00");
+        return Number.isFinite(date.getTime()) && localDate(date) === value;
+      }
+      function isFiniteNumber(value) { return typeof value === "number" && Number.isFinite(value); }
+      function validateBackup(backup) {
+        if (!backup || backup.format !== BACKUP_FORMAT || backup.version !== BACKUP_VERSION || !backup.data) {
+          throw new Error("This is not a supported Ledger backup file.");
+        }
+        const data = backup.data;
+        const validPeriods = ["weekly", "fortnightly", "monthly"];
+        const validTypes = ["Income", "Expense", "Transfer"];
+        const validFrequencies = ["weekly", "fortnightly", "monthly", "quarterly", "yearly"];
+        if (!validPeriods.includes(data.budgetPeriod) || !isValidDateString(data.cycleAnchor)) {
+          throw new Error("The backup has an invalid budget period or cycle date.");
+        }
+        if (!Array.isArray(data.categories) || !data.categories.length ||
+            data.categories.some(c => typeof c !== "string" || !c.trim()) ||
+            new Set(data.categories).size !== data.categories.length) {
+          throw new Error("The backup has an invalid category list.");
+        }
+        if (!Array.isArray(data.accounts) || !Array.isArray(data.transactions) ||
+            !Array.isArray(data.budgets) || !Array.isArray(data.recurring)) {
+          throw new Error("The backup is missing one or more data collections.");
+        }
+        const accountIds = new Set();
+        data.accounts.forEach(a => {
+          if (!a || typeof a.id !== "string" || !a.id || accountIds.has(a.id) ||
+              typeof a.name !== "string" || !a.name.trim() ||
+              !["Transactions", "Savings"].includes(a.type) ||
+              !isFiniteNumber(a.opening) || !isFiniteNumber(a.interest) || a.interest < 0) {
+            throw new Error("The backup contains an invalid or duplicate account.");
+          }
+          accountIds.add(a.id);
+        });
+        const transactionIds = new Set();
+        data.transactions.forEach(t => {
+          if (!t || typeof t.id !== "string" || !t.id || transactionIds.has(t.id) ||
+              !validTypes.includes(t.type) || !isValidDateString(t.date) ||
+              typeof t.description !== "string" || !t.description.trim() ||
+              !isFiniteNumber(t.amount) || t.amount <= 0) {
+            throw new Error("The backup contains an invalid or duplicate transaction.");
+          }
+          transactionIds.add(t.id);
+          if (t.type === "Transfer") {
+            if (!accountIds.has(t.fromId) || !accountIds.has(t.toId) || t.fromId === t.toId) {
+              throw new Error("The backup contains a transfer with invalid accounts.");
+            }
+          } else if (!accountIds.has(t.accountId) || typeof t.category !== "string" || !t.category.trim()) {
+            throw new Error("The backup contains a transaction with an invalid account or category.");
+          }
+        });
+        const budgetCategories = new Set();
+        data.budgets.forEach(b => {
+          if (!b || typeof b.category !== "string" || !data.categories.includes(b.category) ||
+              budgetCategories.has(b.category) || !isFiniteNumber(b.dailyAmount) || b.dailyAmount <= 0) {
+            throw new Error("The backup contains an invalid or duplicate category budget.");
+          }
+          budgetCategories.add(b.category);
+        });
+        const recurringIds = new Set();
+        data.recurring.forEach(r => {
+          if (!r || typeof r.id !== "string" || !r.id || recurringIds.has(r.id) ||
+              !["Income", "Expense"].includes(r.type) || typeof r.description !== "string" || !r.description.trim() ||
+              !isFiniteNumber(r.amount) || r.amount <= 0 || !accountIds.has(r.accountId) ||
+              !validFrequencies.includes(r.frequency) || !isValidDateString(r.nextDate)) {
+            throw new Error("The backup contains an invalid or duplicate recurring transaction.");
+          }
+          recurringIds.add(r.id);
+        });
+        return normalizeState(data);
+      }
+      function createBackup() {
+        return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: state };
+      }
+      function setTransferStatus(message, isError) {
+        const status = document.getElementById("transfer-status");
+        status.textContent = message;
+        status.classList.toggle("error", Boolean(isError));
+      }
+      function downloadBackup() {
+        let url;
+        try {
+          const blob = new Blob([JSON.stringify(createBackup(), null, 2)], { type: "application/json" });
+          url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "ledger-backup-" + isoToday + ".json";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setTransferStatus("Backup downloaded. Store the file somewhere secure.", false);
+        } catch (error) {
+          if (url) URL.revokeObjectURL(url);
+          console.error("Could not export finance data.", error);
+          setTransferStatus("Export failed. Your browser could not create the backup file.", true);
+        }
+      }
+      async function importBackup(file) {
+        const text = await file.text();
+        let backup;
+        try { backup = JSON.parse(text); }
+        catch (error) { throw new Error("The selected file is not valid JSON."); }
+        const importedState = validateBackup(backup);
+        const count = importedState.accounts.length + importedState.transactions.length +
+          importedState.budgets.length + importedState.recurring.length;
+        if (!confirm("Import " + count + " saved records and replace all finance data in this browser? Export the current data first if you need to keep it.")) {
+          setTransferStatus("Import cancelled. Existing data was not changed.", false);
+          return;
+        }
+        const previousState = state;
+        state = importedState;
+        if (!save()) {
+          state = previousState;
+          render();
+          setTransferStatus("Import failed because the data could not be saved. Existing data was restored.", true);
+          return;
+        }
+        render();
+        setTransferStatus("Backup imported successfully.", false);
+      }
       function save() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-        catch (error) { alert("Your changes could not be saved in this browser. Check available storage space."); console.error(error); }
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return true;
+        } catch (error) {
+          alert("Your changes could not be saved in this browser. Check available storage space.");
+          console.error(error);
+          return false;
+        }
       }
       function localDate(date) {
         const d = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -603,7 +753,7 @@
       function showView(name) {
         document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
         document.querySelectorAll(".nav-link").forEach(b => b.classList.toggle("active", b.dataset.view === name));
-        const titles = { overview: "Good morning", transactions: "Transactions", insights: "Category totals", budgets: "Budgets", recurring: "Recurring", accounts: "Accounts" };
+        const titles = { overview: "Good morning", transactions: "Transactions", insights: "Category totals", budgets: "Budgets", recurring: "Recurring", accounts: "Accounts", data: "Import / export" };
         document.getElementById("page-title").textContent = titles[name] || name;
         if (name === "overview") populateHeader();
       }
@@ -615,6 +765,18 @@
       }));
       document.getElementById("transaction-shortcut").addEventListener("click", () => document.getElementById("transaction-dialog").showModal());
       document.getElementById("account-shortcut").addEventListener("click", () => document.getElementById("account-dialog").showModal());
+      document.getElementById("export-data").addEventListener("click", downloadBackup);
+      document.getElementById("import-file").addEventListener("change", async e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try { await importBackup(file); }
+        catch (error) {
+          console.error("Could not import finance data.", error);
+          setTransferStatus("Import failed: " + (error instanceof Error ? error.message : "The file could not be read."), true);
+        } finally {
+          e.target.value = "";
+        }
+      });
       document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
       document.querySelectorAll("[data-txtype]").forEach(b => b.addEventListener("click", () => {
         document.querySelectorAll("[data-txtype]").forEach(x => x.classList.toggle("active", x === b));
