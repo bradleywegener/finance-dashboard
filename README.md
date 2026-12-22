@@ -1,7 +1,12 @@
 # Finance Dashboard
 
 A lightweight, single-page personal finance dashboard for tracking accounts,
-transactions, category totals, fortnightly budgets, and recurring schedules.
+transactions, category totals, weekly, fortnightly, or monthly budgets, and
+recurring schedules.
+
+Budget limits are stored as daily amounts so switching periods preserves the
+same allowance. Monthly amounts use 365 ÷ 12 days, while each calendar month's
+active limit is adjusted to its actual length.
 
 ## Run locally
 

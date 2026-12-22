@@ -156,8 +156,8 @@
       <section class="view active" id="view-overview">
         <div class="grid stats">
           <article class="card"><div class="stat-top"><span>Total balance</span><span class="stat-icon">◈</span></div><div class="stat-value" id="stat-balance">$0.00</div><div class="stat-foot" id="stat-account-count">Across all accounts</div></article>
-          <article class="card"><div class="stat-top"><span>Income this cycle</span><span class="stat-icon">↗</span></div><div class="stat-value" id="stat-income">$0.00</div><div class="stat-foot">Since your fortnight started</div></article>
-          <article class="card"><div class="stat-top"><span>Spent this cycle</span><span class="stat-icon">↘</span></div><div class="stat-value" id="stat-expenses">$0.00</div><div class="stat-foot">Across categorized expenses</div></article>
+          <article class="card"><div class="stat-top"><span>Income this period</span><span class="stat-icon">↗</span></div><div class="stat-value" id="stat-income">$0.00</div><div class="stat-foot">For the selected budget period</div></article>
+          <article class="card"><div class="stat-top"><span>Spent this period</span><span class="stat-icon">↘</span></div><div class="stat-value" id="stat-expenses">$0.00</div><div class="stat-foot">Across categorized expenses</div></article>
           <article class="card"><div class="stat-top"><span>Upcoming bills</span><span class="stat-icon">◷</span></div><div class="stat-value" id="stat-upcoming">$0.00</div><div class="stat-foot">Due in the next 30 days</div></article>
         </div>
         <div class="grid two-col">
@@ -208,12 +208,13 @@
       </section>
 
       <section class="view" id="view-budgets">
-        <div class="section-head"><div><h2>Fortnightly budgets</h2><p class="section-subtitle" id="budget-page-cycle">Track your spending by category and pay cycle</p></div><button class="btn btn-primary" data-open="budget-dialog">＋ Set budget</button></div>
+        <div class="section-head"><div><h2>Budgets</h2><p class="section-subtitle" id="budget-page-cycle">Track your spending by category and budget period</p></div><button class="btn btn-primary" data-open="budget-dialog">＋ Set budget</button></div>
         <article class="card">
           <div class="toolbar">
-            <div class="field"><label for="cycle-anchor">Pay cycle starts on</label><input id="cycle-anchor" type="date"></div>
-            <span class="notice">Budgets reset every 14 days from this date.</span>
+            <div class="field"><label for="budget-period">Budget period</label><select id="budget-period"><option value="weekly">Weekly</option><option value="fortnightly">Fortnightly</option><option value="monthly">Monthly</option></select></div>
+            <div class="field" id="cycle-anchor-field"><label for="cycle-anchor">Budget period starts on</label><input id="cycle-anchor" type="date"></div>
           </div>
+          <p class="notice" id="budget-period-note"></p>
           <div id="budget-list"></div>
         </article>
       </section>
@@ -271,8 +272,8 @@
     <div class="dialog-body">
       <form id="budget-form"><div class="form-grid">
         <div class="field"><label for="budget-category">Category</label><select id="budget-category"></select></div>
-        <div class="field"><label for="budget-amount">Fortnightly limit</label><input id="budget-amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></div>
-      </div><div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" type="submit">Save budget</button></div></form>
+        <div class="field"><label for="budget-amount" id="budget-amount-label">Fortnightly limit</label><input id="budget-amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></div>
+      </div><p class="notice">Monthly budgets use the daily amount × 365 ÷ 12. The current month's cap adjusts to its actual number of days.</p><div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" type="submit">Save budget</button></div></form>
     </div>
   </dialog>
 
@@ -309,7 +310,8 @@
           { id: "t-3", date: shiftDate(isoToday, -3), type: "Expense", description: "Monthly internet", category: "Utilities", amount: 79.99, accountId: "acc-everyday" },
           { id: "t-4", date: shiftDate(isoToday, -5), type: "Transfer", description: "Savings top-up", amount: 300, fromId: "acc-everyday", toId: "acc-savings" }
         ],
-        budgets: [{ category: "Groceries", amount: 350 }, { category: "Dining", amount: 120 }, { category: "Utilities", amount: 180 }, { category: "Transport", amount: 140 }],
+        budgetPeriod: "fortnightly",
+        budgets: [{ category: "Groceries", dailyAmount: 350 / 14 }, { category: "Dining", dailyAmount: 120 / 14 }, { category: "Utilities", dailyAmount: 180 / 14 }, { category: "Transport", dailyAmount: 140 / 14 }],
         recurring: [
           { id: "r-1", type: "Expense", description: "Streaming subscription", category: "Subscriptions", amount: 18.99, accountId: "acc-everyday", frequency: "monthly", nextDate: shiftDate(isoToday, 4) },
           { id: "r-2", type: "Expense", description: "Electricity bill", category: "Utilities", amount: 125, accountId: "acc-everyday", frequency: "monthly", nextDate: shiftDate(isoToday, 12) }
@@ -328,12 +330,17 @@
 
       function normalizeState(value) {
         if (!value || !Array.isArray(value.accounts) || !Array.isArray(value.transactions)) throw new Error("Saved finance data is invalid.");
+        const budgetPeriod = ["weekly", "fortnightly", "monthly"].includes(value.budgetPeriod) ? value.budgetPeriod : "fortnightly";
         return {
           accounts: value.accounts,
           transactions: value.transactions,
-          budgets: Array.isArray(value.budgets) ? value.budgets : [],
+          budgets: Array.isArray(value.budgets) ? value.budgets.map(b => ({
+            category: b.category,
+            dailyAmount: Number.isFinite(Number(b.dailyAmount)) ? Number(b.dailyAmount) : Number(b.amount) / budgetPeriodDays(budgetPeriod)
+          })) : [],
           recurring: Array.isArray(value.recurring) ? value.recurring : [],
           categories: Array.isArray(value.categories) ? value.categories : DEFAULT_CATEGORIES.slice(),
+          budgetPeriod,
           cycleAnchor: value.cycleAnchor || isoToday
         };
       }
@@ -349,6 +356,16 @@
         const d = new Date(dateString + "T12:00:00");
         d.setDate(d.getDate() + days);
         return localDate(d);
+      }
+      function budgetPeriodDays(period) {
+        return period === "weekly" ? 7 : period === "fortnightly" ? 14 : 365 / 12;
+      }
+      function budgetPeriodName(period) {
+        return period === "weekly" ? "week" : period === "fortnightly" ? "fortnight" : "month";
+      }
+      function budgetPeriodLimit(budget, range) {
+        const days = daysBetween(range.start, range.end) + 1;
+        return Math.round(budget.dailyAmount * days * 100) / 100;
       }
       function fmt(value) {
         return new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(value);
@@ -391,15 +408,21 @@
         setSelect(document.getElementById("report-category"), categoryOptions(), "All categories");
       }
       function cycleRange(dateStr) {
-        const anchor = new Date((state.cycleAnchor || isoToday) + "T12:00:00");
         const target = new Date(dateStr + "T12:00:00");
+        if (state.budgetPeriod === "monthly") {
+          const start = new Date(target.getFullYear(), target.getMonth(), 1, 12);
+          const end = new Date(target.getFullYear(), target.getMonth() + 1, 0, 12);
+          return { start: localDate(start), end: localDate(end) };
+        }
+        const anchor = new Date((state.cycleAnchor || isoToday) + "T12:00:00");
         const dayMs = 86400000;
+        const periodDays = budgetPeriodDays(state.budgetPeriod);
         const diff = Math.floor((target - anchor) / dayMs);
-        const offset = ((diff % 14) + 14) % 14;
+        const offset = ((diff % periodDays) + periodDays) % periodDays;
         const start = new Date(target);
         start.setDate(start.getDate() - offset);
         const end = new Date(start);
-        end.setDate(end.getDate() + 13);
+        end.setDate(end.getDate() + periodDays - 1);
         return { start: localDate(start), end: localDate(end) };
       }
       function cycleSpend(category, range) {
@@ -482,8 +505,9 @@
       }
       function budgetRow(b, range) {
         const spent = cycleSpend(b.category, range);
-        const pct = b.amount > 0 ? Math.min(100, Math.round(spent / b.amount * 100)) : 0;
-        return '<div class="budget-row"><div class="budget-meta"><strong>' + escapeHtml(b.category) + '</strong><span>' + fmt(spent) + ' of ' + fmt(b.amount) + '</span></div><div class="progress"><i class="' + (spent > b.amount ? "over" : "") + '" style="width:' + pct + '%"></i></div></div>';
+        const limit = budgetPeriodLimit(b, range);
+        const pct = limit > 0 ? Math.min(100, Math.round(spent / limit * 100)) : 0;
+        return '<div class="budget-row"><div class="budget-meta"><strong>' + escapeHtml(b.category) + '</strong><span>' + fmt(spent) + ' of ' + fmt(limit) + '</span></div><div class="progress"><i class="' + (spent > limit ? "over" : "") + '" style="width:' + pct + '%"></i></div></div>';
       }
       function emptyRow(cols, text) { return '<tr><td colspan="' + cols + '" class="empty">' + escapeHtml(text) + '</td></tr>'; }
       function renderTransactions() {
@@ -501,13 +525,21 @@
       }
       function renderBudgets() {
         const range = cycleRange(isoToday);
+        const periodName = budgetPeriodName(state.budgetPeriod);
+        document.getElementById("budget-period").value = state.budgetPeriod;
         document.getElementById("cycle-anchor").value = state.cycleAnchor;
-        document.getElementById("budget-page-cycle").textContent = "Current cycle: " + prettyDate(range.start) + " – " + prettyDate(range.end);
+        document.getElementById("cycle-anchor-field").hidden = state.budgetPeriod === "monthly";
+        document.getElementById("budget-page-cycle").textContent = "Current " + periodName + ": " + prettyDate(range.start) + " – " + prettyDate(range.end);
+        document.getElementById("budget-period-note").textContent = state.budgetPeriod === "monthly"
+          ? "Monthly amounts use a daily allowance × 365 ÷ 12. The current month's limit adjusts to its calendar length."
+          : "Budgets run in " + (state.budgetPeriod === "weekly" ? "7-day" : "14-day") + " periods from the selected start date.";
+        document.getElementById("budget-amount-label").textContent = (state.budgetPeriod === "monthly" ? "Monthly average" : state.budgetPeriod === "weekly" ? "Weekly" : "Fortnightly") + " limit";
         document.getElementById("budget-list").innerHTML = state.budgets.length ? state.budgets.map(b => {
           const spent = cycleSpend(b.category, range);
-          const pct = b.amount > 0 ? Math.min(100, Math.round(spent / b.amount * 100)) : 0;
-          const left = Math.max(0, b.amount - spent);
-          return '<div class="budget-row"><div class="budget-meta"><strong>' + escapeHtml(b.category) + '</strong><span>' + fmt(spent) + ' spent · ' + (spent > b.amount ? fmt(spent-b.amount) + ' over' : fmt(left) + ' left') + ' of ' + fmt(b.amount) + '</span><button class="delete-btn" data-delete-budget="' + escapeHtml(b.category) + '" aria-label="Remove budget">×</button></div><div class="progress"><i class="' + (spent > b.amount ? "over" : "") + '" style="width:' + pct + '%"></i></div></div>';
+          const limit = budgetPeriodLimit(b, range);
+          const pct = limit > 0 ? Math.min(100, Math.round(spent / limit * 100)) : 0;
+          const left = Math.max(0, limit - spent);
+          return '<div class="budget-row"><div class="budget-meta"><strong>' + escapeHtml(b.category) + '</strong><span>' + fmt(spent) + ' spent · ' + (spent > limit ? fmt(spent-limit) + ' over' : fmt(left) + ' left') + ' of ' + fmt(limit) + '</span><button class="delete-btn" data-delete-budget="' + escapeHtml(b.category) + '" aria-label="Remove budget">×</button></div><div class="progress"><i class="' + (spent > limit ? "over" : "") + '" style="width:' + pct + '%"></i></div></div>';
         }).join("") : '<div class="empty">No budgets yet. Set one to keep a category on track.</div>';
       }
       function recurringRow(r) {
@@ -543,7 +575,7 @@
       function showView(name) {
         document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
         document.querySelectorAll(".nav-link").forEach(b => b.classList.toggle("active", b.dataset.view === name));
-        const titles = { overview: "Good morning", transactions: "Transactions", insights: "Category totals", budgets: "Fortnightly budgets", recurring: "Recurring", accounts: "Accounts" };
+        const titles = { overview: "Good morning", transactions: "Transactions", insights: "Category totals", budgets: "Budgets", recurring: "Recurring", accounts: "Accounts" };
         document.getElementById("page-title").textContent = titles[name] || name;
         if (name === "overview") populateHeader();
       }
@@ -581,6 +613,10 @@
       document.getElementById("report-category").addEventListener("change", renderReport);
       document.getElementById("report-from").addEventListener("change", renderReport);
       document.getElementById("report-to").addEventListener("change", renderReport);
+      document.getElementById("budget-period").addEventListener("change", e => {
+        state.budgetPeriod = e.target.value;
+        save(); render();
+      });
       document.getElementById("cycle-anchor").addEventListener("change", e => {
         if (!e.target.value) return;
         state.cycleAnchor = e.target.value; save(); render();
@@ -614,8 +650,10 @@
         e.preventDefault();
         const category = document.getElementById("budget-category").value;
         const amount = Number(document.getElementById("budget-amount").value);
+        if (!Number.isFinite(amount) || amount <= 0) { alert("Enter a budget greater than zero."); return; }
+        const dailyAmount = amount / budgetPeriodDays(state.budgetPeriod);
         const existing = state.budgets.find(b => b.category === category);
-        if (existing) existing.amount = amount; else state.budgets.push({ category, amount });
+        if (existing) existing.dailyAmount = dailyAmount; else state.budgets.push({ category, dailyAmount });
         save(); render(); e.target.reset(); document.getElementById("budget-dialog").close();
       });
       document.getElementById("recurring-form").addEventListener("submit", e => {
