@@ -285,7 +285,7 @@
         <div class="field wide"><label for="rec-description">Description</label><input id="rec-description" maxlength="80" placeholder="e.g. Internet bill" required></div>
         <div class="field"><label for="rec-category">Category</label><select id="rec-category"></select></div>
         <div class="field"><label for="rec-account">Account</label><select id="rec-account" required></select></div>
-        <div class="field"><label for="rec-frequency">Repeats</label><select id="rec-frequency"><option value="weekly">Weekly</option><option value="fortnightly">Fortnightly</option><option value="monthly" selected>Monthly</option><option value="yearly">Yearly</option></select></div>
+        <div class="field"><label for="rec-frequency">Repeats</label><select id="rec-frequency"><option value="weekly">Weekly</option><option value="fortnightly">Fortnightly</option><option value="monthly" selected>Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></div>
         <div class="field"><label for="rec-next">Next date</label><input id="rec-next" type="date" required></div>
       </div><div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" type="submit">Save schedule</button></div></form>
     </div>
@@ -407,16 +407,20 @@
       }
       function nextDue(r) {
         let next = r.nextDate;
+        const scheduled = new Date(next + "T12:00:00");
+        const scheduledDay = scheduled.getDate();
+        const scheduledAtMonthEnd = scheduledDay === new Date(scheduled.getFullYear(), scheduled.getMonth() + 1, 0).getDate();
         let guard = 0;
         while (next < isoToday && guard < 20000) {
           const date = new Date(next + "T12:00:00");
           if (r.frequency === "weekly" || r.frequency === "fortnightly") {
             date.setDate(date.getDate() + (r.frequency === "weekly" ? 7 : 14));
-          } else if (r.frequency === "monthly") {
-            const day = date.getDate();
-            const month = new Date(date.getFullYear(), date.getMonth() + 1, 1, 12);
-            date.setDate(Math.min(day, new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()));
-            date.setFullYear(month.getFullYear(), month.getMonth());
+          } else if (r.frequency === "monthly" || r.frequency === "quarterly") {
+            const months = r.frequency === "quarterly" ? 3 : 1;
+            const month = new Date(date.getFullYear(), date.getMonth() + months, 1, 12);
+            const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+            const day = scheduledAtMonthEnd ? lastDay : Math.min(scheduledDay, lastDay);
+            date.setFullYear(month.getFullYear(), month.getMonth(), day);
           } else {
             const month = date.getMonth();
             const day = date.getDate();
