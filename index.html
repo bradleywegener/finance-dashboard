@@ -376,9 +376,9 @@
         return Math.round(budget.dailyAmount * days * 100) / 100;
       }
       function recurringBudgetAmount(transaction) {
-        const periodsPerYear = { weekly: 52, fortnightly: 26, monthly: 12, quarterly: 4, yearly: 1 };
-        const annualAmount = Number(transaction.amount) * periodsPerYear[transaction.frequency];
-        return Math.round(annualAmount / 365 * budgetPeriodDays(state.budgetPeriod) * 100) / 100;
+        const daysPerOccurrence = { weekly: 7, fortnightly: 14, monthly: 365 / 12, quarterly: 365 / 4, yearly: 365 };
+        const dailyAmount = Number(transaction.amount) / daysPerOccurrence[transaction.frequency];
+        return Math.round(dailyAmount * budgetPeriodDays(state.budgetPeriod) * 100) / 100;
       }
       function fmt(value) {
         return new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(value);

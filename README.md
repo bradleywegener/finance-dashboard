@@ -8,8 +8,9 @@ Budget limits are stored as daily amounts so switching periods preserves the
 same allowance. Monthly amounts use 365 ÷ 12 days, while each calendar month's
 active limit is adjusted to its actual length.
 
-The budget page also annualizes recurring expenses and shows their equivalent
-cost for the selected budget period.
+The budget page also shows recurring expenses in the selected budget period.
+Weekly and fortnightly schedules use exact 7- and 14-day conversions; monthly,
+quarterly, and yearly schedules use a 365-day year.
 
 ## Run locally
 
