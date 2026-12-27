@@ -4,7 +4,7 @@ A lightweight, single-page personal finance dashboard for tracking accounts,
 transactions, category totals, weekly, fortnightly, or monthly budgets, and
 recurring schedules. It also supports editing transactions, reconciling account
 balances, importing bank CSV statements, forecasting cash flow, and tracking
-savings goals.
+savings goals, shares, and ETFs.
 
 Budget limits are stored as daily amounts so switching periods preserves the
 same allowance. Monthly amounts use 365 ÷ 12 days, while each calendar month's
@@ -35,6 +35,14 @@ are protected from deletion.
 - Track a savings goal against a savings account, with planned monthly
   contributions and an interest estimate based on the account's annual rate.
   Projections are estimates and do not accrue interest or change balances.
+- Track ASX shares and ETFs in AUD with manually updated prices. Create an
+  investment cash account, fund it with an account transfer, then record buys,
+  sells, brokerage fees, and cash dividends or distributions. Purchases reduce
+  investment cash without being counted as household expenses; holdings are
+  included in the dashboard's total balance using the latest entered prices.
+  Realized and unrealized gains use weighted-average cost tracking, and cash
+  dividends or distributions are summarized separately. These figures are for
+  tracking only and are not tax advice.
 
 All tools run locally in the browser. The app does not synchronize data between
 devices automatically; use a JSON backup to move data between browsers.

@@ -69,6 +69,7 @@
     td:first-child, th:first-child { padding-left: 0; }
     td:last-child, th:last-child { padding-right: 0; }
     .amount { text-align: right; font-weight: 650; }
+    .row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .period-date { display: block; margin-top: 3px; font-size: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; }
     .budget-history-total td { border-top: 2px solid var(--line); font-weight: 700; }
     .positive { color: var(--green); }
@@ -83,6 +84,7 @@
     .category-manager-list { max-height: 300px; overflow-y: auto; margin-top: 12px; }
     .category-manager-row { align-items: center; }
     .category-manager-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .investment-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 18px; }
     .budget-row { margin: 15px 0 18px; }
     .budget-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; margin-bottom: 8px; }
     .budget-meta span:last-child { color: var(--muted); }
@@ -117,6 +119,7 @@
     @media (max-width: 900px) {
       .shell { grid-template-columns: 190px minmax(0, 1fr); }
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .investment-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .two-col { grid-template-columns: 1fr; }
     }
     @media (max-width: 620px) {
@@ -149,6 +152,7 @@
         <button class="nav-link" data-view="budgets"><span class="nav-icon">◷</span>Budgets</button>
         <button class="nav-link" data-view="recurring"><span class="nav-icon">⟳</span>Recurring</button>
         <button class="nav-link" data-view="accounts"><span class="nav-icon">▣</span>Accounts</button>
+        <button class="nav-link" data-view="investments"><span class="nav-icon">▤</span>Investments</button>
         <button class="nav-link" data-view="goals"><span class="nav-icon">◎</span>Savings goals</button>
         <button class="nav-link" data-view="data"><span class="nav-icon">⇄</span>Import / export</button>
       </nav>
@@ -269,6 +273,24 @@
         <div class="grid two-col" id="accounts-list"></div>
       </section>
 
+      <section class="view" id="view-investments">
+        <div class="section-head"><div><h2>Investments</h2><p class="section-subtitle">ASX shares and ETFs with manually updated prices</p></div><div class="top-actions"><button class="btn" id="add-investment-cash">＋ Investment cash account</button><button class="btn btn-primary" id="add-security">＋ Add share / ETF</button></div></div>
+        <div class="grid investment-summary" id="investment-summary"></div>
+        <article class="card">
+          <div class="section-head"><div><h2>Holdings</h2><p class="section-subtitle">Market values use your latest manually entered price</p></div><button class="btn btn-sm" id="record-investment-activity">＋ Record activity</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Investment</th><th>Cash account</th><th class="amount">Units</th><th class="amount">Avg. cost</th><th class="amount">Price</th><th class="amount">Market value</th><th class="amount">Unrealized gain</th><th>Price updated</th><th>Actions</th></tr></thead><tbody id="investment-holdings"></tbody></table></div>
+        </article>
+        <article class="card" style="margin-top:16px">
+          <div class="section-head"><div><h2>Investment cash accounts</h2><p class="section-subtitle">Fund these from your other accounts using a transfer</p></div></div>
+          <div id="investment-cash-accounts"></div>
+        </article>
+        <article class="card" style="margin-top:16px">
+          <div class="section-head"><div><h2>Investment activity</h2><p class="section-subtitle">Buys, sells, dividends, and distributions</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Investment</th><th>Cash account</th><th>Activity</th><th class="amount">Units / price</th><th class="amount">Fees</th><th class="amount">Cash change</th></tr></thead><tbody id="investment-activity"></tbody></table></div>
+        </article>
+        <p class="notice">Portfolio values are estimates based on prices you enter. This tool is for tracking only, not tax or investment advice.</p>
+      </section>
+
       <section class="view" id="view-goals">
         <div class="section-head"><div><h2>Savings goals</h2><p class="section-subtitle">Track targets and estimated interest without changing account balances</p></div><button class="btn btn-primary" id="add-goal">＋ Add savings goal</button></div>
         <div class="grid two-col" id="goals-list"></div>
@@ -347,10 +369,49 @@
     <div class="dialog-body">
       <form id="account-form"><div class="form-grid">
         <div class="field wide"><label for="account-name">Account name</label><input id="account-name" maxlength="40" placeholder="e.g. Everyday account" required></div>
-        <div class="field"><label for="account-type">Account type</label><select id="account-type"><option value="Transactions">Transactions</option><option value="Savings">Savings</option></select></div>
+        <div class="field"><label for="account-type">Account type</label><select id="account-type"><option value="Transactions">Transactions</option><option value="Savings">Savings</option><option value="Investment cash">Investment cash</option></select></div>
         <div class="field"><label for="account-opening">Starting balance</label><input id="account-opening" type="number" step="0.01" value="0" required></div>
         <div class="field wide" id="interest-wrap" hidden><label for="account-interest">Interest rate (% p.a.)</label><input id="account-interest" type="number" min="0" max="100" step="0.01" value="0"></div>
       </div><div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" type="submit">Create account</button></div></form>
+    </div>
+  </dialog>
+
+  <dialog id="security-dialog">
+    <div class="dialog-head"><h2>Add share or ETF</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <form id="security-form"><div class="form-grid">
+        <div class="field"><label for="security-account">Investment cash account</label><select id="security-account" required></select></div>
+        <div class="field"><label for="security-symbol">ASX code</label><input id="security-symbol" maxlength="12" placeholder="e.g. VAS" required></div>
+        <div class="field wide"><label for="security-name">Name</label><input id="security-name" maxlength="80" placeholder="e.g. Vanguard Australian Shares Index ETF" required></div>
+        <div class="field"><label for="security-price">Current price (optional)</label><input id="security-price" type="number" min="0" step="0.0001" placeholder="0.00"></div>
+        <div class="field"><label for="security-price-date">Price date</label><input id="security-price-date" type="date"></div>
+      </div><div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" type="submit">Add investment</button></div></form>
+    </div>
+  </dialog>
+
+  <dialog id="investment-activity-dialog">
+    <div class="dialog-head"><h2>Record investment activity</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <form id="investment-activity-form"><div class="form-grid">
+        <div class="field"><label for="investment-activity-type">Activity</label><select id="investment-activity-type"><option value="Buy">Buy</option><option value="Sell">Sell</option><option value="Distribution">Dividend / distribution</option></select></div>
+        <div class="field"><label for="investment-activity-date">Date</label><input id="investment-activity-date" type="date" required></div>
+        <div class="field wide"><label for="investment-activity-security">Share / ETF</label><select id="investment-activity-security" required></select></div>
+        <div class="field" id="investment-units-wrap"><label for="investment-units">Units</label><input id="investment-units" type="number" min="0.000001" step="0.000001" required></div>
+        <div class="field" id="investment-price-wrap"><label for="investment-unit-price">Price per unit</label><input id="investment-unit-price" type="number" min="0.0001" step="0.0001" required></div>
+        <div class="field" id="investment-fees-wrap"><label for="investment-fees">Brokerage / fees</label><input id="investment-fees" type="number" min="0" step="0.01" value="0" required></div>
+        <div class="field wide" id="investment-distribution-wrap" hidden><label for="investment-distribution">Distribution amount</label><input id="investment-distribution" type="number" min="0.01" step="0.01"></div>
+      </div><p class="notice" id="investment-cash-note"></p><div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" type="submit">Save activity</button></div></form>
+    </div>
+  </dialog>
+
+  <dialog id="investment-price-dialog">
+    <div class="dialog-head"><h2>Update price</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <form id="investment-price-form"><input type="hidden" id="price-security-id">
+        <div class="form-grid"><div class="field"><label for="investment-price-value">Price per unit (AUD)</label><input id="investment-price-value" type="number" min="0.0001" step="0.0001" required></div>
+          <div class="field"><label for="investment-price-updated">Price date</label><input id="investment-price-updated" type="date" required></div></div>
+        <div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" type="submit">Update price</button></div>
+      </form>
     </div>
   </dialog>
 
@@ -420,7 +481,7 @@
       "use strict";
       const STORAGE_KEY = "ledger-finance-dashboard-v1";
       const BACKUP_FORMAT = "ledger-finance-dashboard";
-      const BACKUP_VERSION = 2;
+      const BACKUP_VERSION = 3;
       const DEFAULT_CATEGORIES = ["Housing", "Groceries", "Utilities", "Transport", "Subscriptions", "Health", "Dining", "Salary", "Freelance", "Other"];
       const today = new Date();
       const isoToday = localDate(today);
@@ -436,6 +497,8 @@
           { id: "t-4", date: shiftDate(isoToday, -5), type: "Transfer", description: "Savings top-up", amount: 300, fromId: "acc-everyday", toId: "acc-savings" }
         ],
         adjustments: [],
+        securities: [],
+        investmentActivities: [],
         budgetPeriod: "fortnightly",
         budgets: [{ category: "Groceries", dailyAmount: 350 / 14 }, { category: "Dining", dailyAmount: 120 / 14 }, { category: "Utilities", dailyAmount: 180 / 14 }, { category: "Transport", dailyAmount: 140 / 14 }],
         goals: [],
@@ -465,6 +528,8 @@
           accounts: value.accounts,
           transactions: value.transactions,
           adjustments: Array.isArray(value.adjustments) ? value.adjustments : [],
+          securities: Array.isArray(value.securities) ? value.securities : [],
+          investmentActivities: Array.isArray(value.investmentActivities) ? value.investmentActivities : [],
           budgets: Array.isArray(value.budgets) ? value.budgets.map(b => ({
             category: b.category,
             dailyAmount: Number.isFinite(Number(b.dailyAmount)) ? Number(b.dailyAmount) : Number(b.amount) / budgetPeriodDays(budgetPeriod)
@@ -483,12 +548,16 @@
       }
       function isFiniteNumber(value) { return typeof value === "number" && Number.isFinite(value); }
       function validateBackup(backup) {
-        if (!backup || backup.format !== BACKUP_FORMAT || ![1, BACKUP_VERSION].includes(backup.version) || !backup.data) {
+        if (!backup || backup.format !== BACKUP_FORMAT || ![1, 2, BACKUP_VERSION].includes(backup.version) || !backup.data) {
           throw new Error("This is not a supported Ledger backup file.");
         }
-        const data = backup.version === 1
-          ? { ...backup.data, adjustments: [], goals: [] }
-          : backup.data;
+        const data = {
+          ...backup.data,
+          adjustments: Array.isArray(backup.data.adjustments) ? backup.data.adjustments : [],
+          goals: Array.isArray(backup.data.goals) ? backup.data.goals : [],
+          securities: Array.isArray(backup.data.securities) ? backup.data.securities : [],
+          investmentActivities: Array.isArray(backup.data.investmentActivities) ? backup.data.investmentActivities : []
+        };
         const validPeriods = ["weekly", "fortnightly", "monthly"];
         const validTypes = ["Income", "Expense", "Transfer"];
         const validFrequencies = ["weekly", "fortnightly", "monthly", "quarterly", "yearly"];
@@ -509,7 +578,7 @@
         data.accounts.forEach(a => {
           if (!a || typeof a.id !== "string" || !a.id || accountIds.has(a.id) ||
               typeof a.name !== "string" || !a.name.trim() ||
-              !["Transactions", "Savings"].includes(a.type) ||
+              !["Transactions", "Savings", "Investment cash"].includes(a.type) ||
               !isFiniteNumber(a.opening) || !isFiniteNumber(a.interest) || a.interest < 0) {
             throw new Error("The backup contains an invalid or duplicate account.");
           }
@@ -575,6 +644,55 @@
           goalIds.add(g.id);
           goalAccounts.add(g.accountId);
         });
+        const securityIds = new Set();
+        data.securities.forEach(security => {
+          const cashAccount = data.accounts.find(a => a.id === (security && security.accountId));
+          if (!security || typeof security.id !== "string" || !security.id || securityIds.has(security.id) ||
+              !cashAccount || cashAccount.type !== "Investment cash" ||
+              typeof security.symbol !== "string" || !/^[A-Za-z0-9.-]{1,12}$/.test(security.symbol) ||
+              typeof security.name !== "string" || !security.name.trim() ||
+              !isFiniteNumber(security.price) || security.price < 0 ||
+              (security.price > 0 && !isValidDateString(security.priceDate)) ||
+              (security.price === 0 && security.priceDate !== "" && !isValidDateString(security.priceDate))) {
+            throw new Error("The backup contains an invalid or duplicate share or ETF.");
+          }
+          securityIds.add(security.id);
+        });
+        const activityIds = new Set();
+        data.investmentActivities.forEach(activity => {
+          const security = data.securities.find(item => item.id === (activity && activity.securityId));
+          if (!activity || typeof activity.id !== "string" || !activity.id || activityIds.has(activity.id) ||
+              !security || !isValidDateString(activity.date) ||
+              !["Buy", "Sell", "Distribution"].includes(activity.type) ||
+              typeof activity.accountId !== "string" || activity.accountId !== security.accountId ||
+              !accountIds.has(activity.accountId) ||
+              !isFiniteNumber(activity.fees) || activity.fees < 0) {
+            throw new Error("The backup contains an invalid or duplicate investment activity.");
+          }
+          if (activity.type === "Distribution") {
+            if (!isFiniteNumber(activity.amount) || activity.amount <= 0 ||
+                activity.units !== 0 || activity.price !== 0 || activity.fees !== 0) {
+              throw new Error("The backup contains an invalid dividend or distribution.");
+            }
+          } else if (!isFiniteNumber(activity.units) || activity.units <= 0 ||
+              !isFiniteNumber(activity.price) || activity.price <= 0 ||
+              (activity.type === "Sell" && activity.amount !== undefined)) {
+            throw new Error("The backup contains an invalid investment trade.");
+          }
+          activityIds.add(activity.id);
+        });
+        data.securities.forEach(security => {
+          let units = 0;
+          data.investmentActivities.filter(activity => activity.securityId === security.id)
+            .sort((a, b) => a.date.localeCompare(b.date) || Number(a.createdAt || 0) - Number(b.createdAt || 0) || a.id.localeCompare(b.id))
+            .forEach(activity => {
+              if (activity.type === "Buy") units += activity.units;
+              if (activity.type === "Sell") {
+                if (activity.units > units + 0.0000001) throw new Error("The backup contains a sale exceeding the available share or ETF units.");
+                units -= activity.units;
+              }
+            });
+        });
         return normalizeState(data);
       }
       function createBackup() {
@@ -612,7 +730,8 @@
         const importedState = validateBackup(backup);
         const count = importedState.accounts.length + importedState.transactions.length +
           importedState.adjustments.length + importedState.budgets.length +
-          importedState.recurring.length + importedState.goals.length;
+          importedState.recurring.length + importedState.goals.length +
+          importedState.securities.length + importedState.investmentActivities.length;
         if (!confirm("Import " + count + " saved records and replace all finance data in this browser? Export the current data first if you need to keep it.")) {
           setTransferStatus("Import cancelled. Existing data was not changed.", false);
           return;
@@ -687,7 +806,50 @@
         state.adjustments.forEach(adjustment => {
           if (adjustment.accountId === a.id && adjustment.date <= date) total += Number(adjustment.amount);
         });
+        state.investmentActivities.forEach(activity => {
+          if (activity.accountId === a.id && activity.date <= date) total += investmentCashDelta(activity);
+        });
         return total;
+      }
+      function investmentCashDelta(activity) {
+        if (activity.type === "Buy") return -(Number(activity.units) * Number(activity.price) + Number(activity.fees || 0));
+        if (activity.type === "Sell") return Number(activity.units) * Number(activity.price) - Number(activity.fees || 0);
+        return Number(activity.amount);
+      }
+      function securityActivities(security, throughDate) {
+        return state.investmentActivities.filter(activity =>
+          activity.securityId === security.id && (!throughDate || activity.date <= throughDate)
+        ).sort((a, b) => a.date.localeCompare(b.date) || Number(a.createdAt || 0) - Number(b.createdAt || 0) || a.id.localeCompare(b.id));
+      }
+      function securityPosition(security, throughDate) {
+        let units = 0;
+        let costBasis = 0;
+        let realizedGain = 0;
+        securityActivities(security, throughDate).forEach(activity => {
+          if (activity.type === "Buy") {
+            const purchaseCost = Number(activity.units) * Number(activity.price) + Number(activity.fees || 0);
+            costBasis += purchaseCost;
+            units += Number(activity.units);
+          } else if (activity.type === "Sell") {
+            const averageCost = units > 0 ? costBasis / units : 0;
+            realizedGain += Number(activity.units) * Number(activity.price) - Number(activity.fees || 0) - averageCost * Number(activity.units);
+            units -= Number(activity.units);
+            costBasis -= averageCost * Number(activity.units);
+            if (units < 0.0000001) { units = 0; costBasis = 0; }
+          }
+        });
+        return { units, costBasis, averageCost: units > 0 ? costBasis / units : 0, realizedGain };
+      }
+      function investmentTotals() {
+        const cash = state.accounts.filter(a => a.type === "Investment cash").reduce((sum, a) => sum + balance(a), 0);
+        const positions = state.securities.map(security => securityPosition(security));
+        const holdings = state.securities.reduce((sum, security, index) => {
+          return sum + positions[index].units * Number(security.price || 0);
+        }, 0);
+        const costBasis = positions.reduce((sum, position) => sum + position.costBasis, 0);
+        const realized = positions.reduce((sum, position) => sum + position.realizedGain, 0);
+        const distributions = state.investmentActivities.filter(activity => activity.type === "Distribution").reduce((sum, activity) => sum + Number(activity.amount), 0);
+        return { cash, holdings, costBasis, realized, distributions, value: cash + holdings, unrealized: holdings - costBasis };
       }
       function escapeHtml(value) {
         return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -722,10 +884,22 @@
         }).join("") : '<div class="empty">No categories yet. Add one above.</div>';
       }
       function updateSelects() {
-        ["tx-account", "tx-from", "tx-to", "rec-account", "tx-filter-account", "csv-account", "reconcile-account"].forEach(idName => {
-          setSelect(document.getElementById(idName), accountOptions(), idName === "tx-filter-account" ? "All accounts" : "Choose account");
+        const standardOptions = state.accounts.filter(a => a.type !== "Investment cash").map(a => ({ value: a.id, label: a.name + " · " + a.type }));
+        const allAccountOptions = accountOptions();
+        ["tx-account", "rec-account", "csv-account"].forEach(idName => {
+          setSelect(document.getElementById(idName), standardOptions, "Choose account");
         });
+        ["tx-from", "tx-to", "tx-filter-account", "reconcile-account"].forEach(idName =>
+          setSelect(document.getElementById(idName), allAccountOptions, idName === "tx-filter-account" ? "All accounts" : "Choose account")
+        );
         setSelect(document.getElementById("goal-account"), state.accounts.filter(a => a.type === "Savings" && !state.goals.some(g => g.accountId === a.id)).map(a => ({ value: a.id, label: a.name })), "Choose savings account");
+        const investmentOptions = state.accounts.filter(a => a.type === "Investment cash").map(a => ({ value: a.id, label: a.name }));
+        setSelect(document.getElementById("security-account"), investmentOptions, "Choose investment cash account");
+        const securityOptions = state.securities.map(security => {
+          const cashAccount = account(security.accountId);
+          return { value: security.id, label: security.symbol + " · " + security.name + " · " + (cashAccount ? cashAccount.name : "Unknown account") };
+        });
+        setSelect(document.getElementById("investment-activity-security"), securityOptions, "Choose share or ETF");
         ["tx-category", "budget-category", "rec-category"].forEach(idName => setSelect(document.getElementById(idName), categoryOptions()));
         setSelect(document.getElementById("report-category"), categoryOptions(), "All categories");
       }
@@ -900,6 +1074,7 @@
         renderBudgets();
         renderRecurring();
         renderAccounts();
+        renderInvestments();
         renderGoals();
         renderReport();
         if (csvDraft) refreshCsvPreview();
@@ -907,7 +1082,8 @@
       function renderOverview() {
         const range = cycleRange(isoToday);
         document.getElementById("overview-cycle-label").textContent = prettyDate(range.start) + " – " + prettyDate(range.end);
-        const total = state.accounts.reduce((sum, a) => sum + balance(a), 0);
+        const total = state.accounts.reduce((sum, a) => sum + balance(a), 0) +
+          state.securities.reduce((sum, security) => sum + securityPosition(security).units * Number(security.price || 0), 0);
         const income = state.transactions.filter(t => t.type === "Income" && t.date >= range.start && t.date <= range.end).reduce((s, t) => s + Number(t.amount), 0);
         const spent = state.transactions.filter(t => t.type === "Expense" && t.date >= range.start && t.date <= range.end).reduce((s, t) => s + Number(t.amount), 0);
         const due = state.recurring.filter(r => r.type === "Expense" && daysBetween(isoToday, nextDue(r)) >= 0 && daysBetween(isoToday, nextDue(r)) <= 30).reduce((s, r) => s + Number(r.amount), 0);
@@ -1109,6 +1285,15 @@
         state.adjustments.filter(a => a.date > isoToday && a.date <= endDate).forEach(a => {
           events.push({ date: a.date, description: a.description, accountId: a.accountId, amount: Number(a.amount) });
         });
+        state.investmentActivities.filter(activity => activity.date > isoToday && activity.date <= endDate).forEach(activity => {
+          const security = state.securities.find(item => item.id === activity.securityId);
+          events.push({
+            date: activity.date,
+            description: (security ? security.symbol : "Investment") + " " + (activity.type === "Distribution" ? "distribution" : activity.type.toLowerCase()),
+            accountId: activity.accountId,
+            amount: investmentCashDelta(activity)
+          });
+        });
         state.recurring.forEach(r => {
           let due = nextDue(r);
           let guard = 0;
@@ -1163,15 +1348,49 @@
         ).join("") : emptyRow(5, "No scheduled activity in this forecast period");
       }
       function renderAccounts() {
-        const total = state.accounts.reduce((s,a) => s + balance(a), 0);
+        const total = state.accounts.reduce((s,a) => s + balance(a), 0) +
+          state.securities.reduce((sum, security) => sum + securityPosition(security).units * Number(security.price || 0), 0);
         const savings = state.accounts.filter(a => a.type === "Savings").reduce((s,a) => s + balance(a), 0);
-        const cards = [["Total balance",fmt(total)],["Savings",fmt(savings)],["Accounts",String(state.accounts.length)]];
+        const cards = [["Total balance incl. investments",fmt(total)],["Savings",fmt(savings)],["Accounts",String(state.accounts.length)]];
         document.getElementById("accounts-summary").innerHTML = cards.map(c => '<article class="card"><div class="stat-top">' + c[0] + '</div><div class="stat-value">' + c[1] + '</div><div class="stat-foot">Current balance</div></article>').join("");
         document.getElementById("accounts-list").innerHTML = state.accounts.length ? state.accounts.map(a => {
           const adjustments = state.adjustments.filter(item => item.accountId === a.id).sort((left, right) => right.date.localeCompare(left.date));
           const history = adjustments.length ? '<div class="account-type" style="margin-top:14px">Balance adjustments</div>' + adjustments.map(item => '<div class="account-row"><div><div class="account-type">' + prettyDate(item.date) + ' · ' + escapeHtml(item.description) + '</div></div><div style="display:flex;align-items:center;gap:8px"><span class="account-balance">' + (item.amount > 0 ? "+" : "−") + fmt(Math.abs(item.amount)) + '</span><button class="delete-btn" data-delete-adjustment="' + escapeHtml(item.id) + '" aria-label="Remove balance adjustment">×</button></div></div>').join("") : "";
-          return '<article class="card"><div class="section-head"><div><h2>' + escapeHtml(a.name) + '</h2><p class="section-subtitle">' + escapeHtml(a.type) + ' account</p></div><button class="delete-btn" data-delete-account="' + escapeHtml(a.id) + '" aria-label="Remove account">×</button></div><div class="summary-strip"><span>Current balance</span><strong>' + fmt(balance(a)) + '</strong></div><div class="account-row"><div><div class="account-type">Starting balance</div></div><div class="account-balance">' + fmt(Number(a.opening)) + '</div></div>' + (a.type === "Savings" ? '<div class="account-row"><div><div class="account-type">Interest rate</div></div><div class="account-balance">' + Number(a.interest || 0).toFixed(2) + '% p.a.</div></div>' : '') + history + '<div class="notice">Balance includes transactions and reconciliation adjustments. Interest is shown as an account rate, not accrued.</div><button class="btn btn-sm" data-reconcile-account="' + escapeHtml(a.id) + '">Reconcile balance</button></article>';
+          return '<article class="card"><div class="section-head"><div><h2>' + escapeHtml(a.name) + '</h2><p class="section-subtitle">' + escapeHtml(a.type) + (a.type === "Investment cash" ? " account · AUD" : " account") + '</p></div><button class="delete-btn" data-delete-account="' + escapeHtml(a.id) + '" aria-label="Remove account">×</button></div><div class="summary-strip"><span>Current balance</span><strong>' + fmt(balance(a)) + '</strong></div><div class="account-row"><div><div class="account-type">Starting balance</div></div><div class="account-balance">' + fmt(Number(a.opening)) + '</div></div>' + (a.type === "Savings" ? '<div class="account-row"><div><div class="account-type">Interest rate</div></div><div class="account-balance">' + Number(a.interest || 0).toFixed(2) + '% p.a.</div></div>' : '') + history + '<div class="notice">Balance includes transactions and reconciliation adjustments. Interest is shown as an account rate, not accrued.</div><button class="btn btn-sm" data-reconcile-account="' + escapeHtml(a.id) + '">Reconcile balance</button></article>';
         }).join("") : '<article class="card empty">No accounts yet. Create one to start tracking your finances.</article>';
+      }
+      function renderInvestments() {
+        const totals = investmentTotals();
+        const values = [
+          ["Investment value", fmt(totals.value)],
+          ["Cash", fmt(totals.cash)],
+          ["Holdings market value", fmt(totals.holdings)],
+          ["Unrealized gain / loss", fmt(totals.unrealized)],
+          ["Realized gain / loss", fmt(totals.realized)],
+          ["Dividends / distributions", fmt(totals.distributions)]
+        ];
+        document.getElementById("investment-summary").innerHTML = values.map(item =>
+          '<article class="card"><div class="stat-top">' + item[0] + '</div><div class="stat-value">' + item[1] + '</div><div class="stat-foot">AUD · manually updated prices</div></article>'
+        ).join("");
+        const holdings = state.securities.map(security => ({ security, position: securityPosition(security) }))
+          .sort((a, b) => a.security.symbol.localeCompare(b.security.symbol));
+        document.getElementById("investment-holdings").innerHTML = holdings.length ? holdings.map(({ security, position }) => {
+          const marketValue = position.units * Number(security.price || 0);
+          const gain = marketValue - position.costBasis;
+          const deleteButton = securityActivities(security).length ? "" : '<button class="delete-btn" data-delete-security="' + escapeHtml(security.id) + '" aria-label="Remove ' + escapeHtml(security.symbol) + '">×</button>';
+          return '<tr><td><strong>' + escapeHtml(security.symbol) + '</strong><div class="account-type">' + escapeHtml(security.name) + '</div></td><td>' + escapeHtml(account(security.accountId)?.name || "Unknown") + '</td><td class="amount">' + Number(position.units).toFixed(4) + '</td><td class="amount">' + fmt(position.averageCost) + '</td><td class="amount">' + (security.price > 0 ? fmt(security.price) : "—") + '</td><td class="amount">' + fmt(marketValue) + '</td><td class="amount ' + (gain >= 0 ? "positive" : "negative") + '">' + fmt(gain) + '</td><td>' + (security.priceDate ? prettyDate(security.priceDate) : "Not updated") + '</td><td><div class="row-actions"><button class="btn btn-sm" data-update-price="' + escapeHtml(security.id) + '">Update price</button><button class="btn btn-sm" data-record-security="' + escapeHtml(security.id) + '">Activity</button>' + deleteButton + '</div></td></tr>';
+        }).join("") : emptyRow(9, "No share or ETF holdings yet. Add an investment cash account, then add a share or ETF and record a buy.");
+        const cashAccounts = state.accounts.filter(a => a.type === "Investment cash");
+        document.getElementById("investment-cash-accounts").innerHTML = cashAccounts.length ? cashAccounts.map(a =>
+          '<div class="account-row"><div><div class="account-name">' + escapeHtml(a.name) + '</div><div class="account-type">Investment cash · fund via account transfer</div></div><div class="account-balance">' + fmt(balance(a)) + '</div></div>'
+        ).join("") : '<div class="empty">Create an investment cash account to start. Transfer money into it from an existing account.</div>';
+        const activities = state.investmentActivities.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+        document.getElementById("investment-activity").innerHTML = activities.length ? activities.map(activity => {
+          const security = state.securities.find(item => item.id === activity.securityId);
+          const cashChange = investmentCashDelta(activity);
+          const unitsAndPrice = activity.type === "Distribution" ? fmt(activity.amount) : Number(activity.units).toFixed(4) + " × " + fmt(activity.price);
+          return '<tr><td>' + prettyDate(activity.date) + '</td><td>' + escapeHtml(security ? security.symbol + " · " + security.name : "Unknown investment") + '</td><td>' + escapeHtml(account(activity.accountId)?.name || "Unknown") + '</td><td>' + escapeHtml(activity.type === "Distribution" ? "Dividend / distribution" : activity.type) + '</td><td class="amount">' + unitsAndPrice + '</td><td class="amount">' + fmt(activity.fees || 0) + '</td><td class="amount ' + (cashChange >= 0 ? "positive" : "negative") + '">' + (cashChange >= 0 ? "+" : "−") + fmt(Math.abs(cashChange)) + '</td></tr>';
+        }).join("") : emptyRow(7, "No investment activity recorded yet");
       }
       function projectGoal(goal) {
         const linkedAccount = account(goal.accountId);
@@ -1245,7 +1464,7 @@
       function showView(name) {
         document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
         document.querySelectorAll(".nav-link").forEach(b => b.classList.toggle("active", b.dataset.view === name));
-        const titles = { overview: "Good morning", transactions: "Transactions", forecast: "Cash-flow forecast", insights: "Category totals", budgets: "Budgets", recurring: "Recurring", accounts: "Accounts", goals: "Savings goals", data: "Import / export" };
+        const titles = { overview: "Good morning", transactions: "Transactions", forecast: "Cash-flow forecast", insights: "Category totals", budgets: "Budgets", recurring: "Recurring", accounts: "Accounts", investments: "Investments", goals: "Savings goals", data: "Import / export" };
         document.getElementById("page-title").textContent = titles[name] || name;
         if (name === "overview") populateHeader();
       }
@@ -1288,6 +1507,152 @@
       }));
       document.getElementById("transaction-shortcut").addEventListener("click", () => openTransactionForm(null));
       document.getElementById("account-shortcut").addEventListener("click", () => document.getElementById("account-dialog").showModal());
+      document.getElementById("add-investment-cash").addEventListener("click", () => {
+        document.getElementById("account-form").reset();
+        document.getElementById("account-type").value = "Investment cash";
+        document.getElementById("interest-wrap").hidden = true;
+        document.getElementById("account-dialog").showModal();
+      });
+      document.getElementById("add-security").addEventListener("click", () => {
+        if (!state.accounts.some(a => a.type === "Investment cash")) {
+          alert("Create an investment cash account first.");
+          return;
+        }
+        document.getElementById("security-form").reset();
+        document.getElementById("security-price").value = "";
+        document.getElementById("security-price-date").value = isoToday;
+        document.getElementById("security-dialog").showModal();
+      });
+      document.getElementById("security-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const accountId = document.getElementById("security-account").value;
+        const symbol = document.getElementById("security-symbol").value.trim().toUpperCase();
+        const name = document.getElementById("security-name").value.trim();
+        const priceValue = document.getElementById("security-price").value;
+        const price = priceValue === "" ? 0 : Number(priceValue);
+        const priceDate = price > 0 ? (document.getElementById("security-price-date").value || isoToday) : "";
+        if (!account(accountId) || account(accountId).type !== "Investment cash") { alert("Choose an investment cash account."); return; }
+        if (!/^[A-Z0-9.-]{1,12}$/.test(symbol) || !name) { alert("Enter a valid ASX code and investment name."); return; }
+        if (state.securities.some(security => security.accountId === accountId && security.symbol.toUpperCase() === symbol)) {
+          alert("That ASX code already exists in this investment cash account.");
+          return;
+        }
+        if (!Number.isFinite(price) || price < 0 || price > 0 && (!isValidDateString(priceDate) || priceDate > isoToday)) {
+          alert("Enter a valid price and price date no later than today.");
+          return;
+        }
+        const previousSecurities = state.securities;
+        state.securities = previousSecurities.concat({ id: id("security"), accountId, symbol, name, price, priceDate });
+        if (!save()) {
+          state.securities = previousSecurities;
+          render();
+          return;
+        }
+        render();
+        document.getElementById("security-dialog").close();
+      });
+      function updateInvestmentActivityFields() {
+        const isDistribution = document.getElementById("investment-activity-type").value === "Distribution";
+        document.getElementById("investment-units-wrap").hidden = isDistribution;
+        document.getElementById("investment-price-wrap").hidden = isDistribution;
+        document.getElementById("investment-fees-wrap").hidden = isDistribution;
+        document.getElementById("investment-distribution-wrap").hidden = !isDistribution;
+        document.getElementById("investment-units").required = !isDistribution;
+        document.getElementById("investment-unit-price").required = !isDistribution;
+        document.getElementById("investment-fees").required = !isDistribution;
+        document.getElementById("investment-distribution").required = isDistribution;
+        const security = state.securities.find(item => item.id === document.getElementById("investment-activity-security").value);
+        const cashAccount = security ? account(security.accountId) : null;
+        const date = document.getElementById("investment-activity-date").value || isoToday;
+        const cashBalance = cashAccount ? balanceAsOf(cashAccount, date) : 0;
+        document.getElementById("investment-cash-note").textContent = security
+          ? "Investment cash available on " + prettyDate(date) + ": " + fmt(cashBalance) + (isDistribution ? ". Distributions add cash and do not change units." : ". Buys use cash from " + cashAccount.name + "; sells add proceeds to it.")
+          : "Choose the share or ETF associated with the investment cash account.";
+        if (security && !isDistribution && !document.getElementById("investment-unit-price").value) {
+          document.getElementById("investment-unit-price").value = security.price > 0 ? security.price : "";
+        }
+      }
+      document.getElementById("record-investment-activity").addEventListener("click", () => {
+        if (!state.securities.length) {
+          alert("Add a share or ETF before recording investment activity.");
+          return;
+        }
+        document.getElementById("investment-activity-form").reset();
+        document.getElementById("investment-activity-type").value = "Buy";
+        document.getElementById("investment-activity-date").value = isoToday;
+        document.getElementById("investment-fees").value = "0";
+        updateInvestmentActivityFields();
+        document.getElementById("investment-activity-dialog").showModal();
+      });
+      document.getElementById("investment-activity-type").addEventListener("change", updateInvestmentActivityFields);
+      document.getElementById("investment-activity-security").addEventListener("change", updateInvestmentActivityFields);
+      document.getElementById("investment-activity-date").addEventListener("change", updateInvestmentActivityFields);
+      document.getElementById("investment-activity-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const type = document.getElementById("investment-activity-type").value;
+        const security = state.securities.find(item => item.id === document.getElementById("investment-activity-security").value);
+        const date = document.getElementById("investment-activity-date").value;
+        if (!security || !date || !isValidDateString(date)) { alert("Choose an investment and a valid activity date."); return; }
+        if (date > isoToday) { alert("Investment activity dates can't be in the future."); return; }
+        let activity;
+        if (type === "Distribution") {
+          const amount = Number(document.getElementById("investment-distribution").value);
+          if (!Number.isFinite(amount) || amount <= 0) { alert("Enter a distribution amount greater than zero."); return; }
+          activity = { id: id("investment-activity"), accountId: security.accountId, securityId: security.id, date, type, units: 0, price: 0, fees: 0, amount, createdAt: Date.now() };
+        } else {
+          const units = Number(document.getElementById("investment-units").value);
+          const price = Number(document.getElementById("investment-unit-price").value);
+          const fees = Number(document.getElementById("investment-fees").value);
+          if (!Number.isFinite(units) || units <= 0 || !Number.isFinite(price) || price <= 0 || !Number.isFinite(fees) || fees < 0) {
+            alert("Enter valid units, price, and fees.");
+            return;
+          }
+          if (type === "Sell" && units > securityPosition(security, date).units + 0.0000001) {
+            alert("You can't sell more units than you held on that date.");
+            return;
+          }
+          const amount = units * price + fees;
+          const cashAccount = account(security.accountId);
+          if (type === "Buy" && amount > balanceAsOf(cashAccount, date) + 0.000001) {
+            alert("The investment cash account doesn't have enough available cash for this purchase and its fees.");
+            return;
+          }
+          activity = { id: id("investment-activity"), accountId: security.accountId, securityId: security.id, date, type, units, price, fees, createdAt: Date.now() };
+        }
+        const previousActivities = state.investmentActivities;
+        state.investmentActivities = previousActivities.concat(activity);
+        if (!save()) {
+          state.investmentActivities = previousActivities;
+          render();
+          return;
+        }
+        render();
+        document.getElementById("investment-activity-dialog").close();
+      });
+      document.getElementById("investment-price-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const security = state.securities.find(item => item.id === document.getElementById("price-security-id").value);
+        const price = Number(document.getElementById("investment-price-value").value);
+        const priceDate = document.getElementById("investment-price-updated").value;
+        if (!security || !Number.isFinite(price) || price <= 0 || !isValidDateString(priceDate) || priceDate > isoToday) {
+          alert("Enter a valid price and date no later than today.");
+          return;
+        }
+        if (security.priceDate && priceDate < security.priceDate) {
+          alert("This price date is older than the latest price already recorded.");
+          return;
+        }
+        const previousSecurity = { ...security };
+        security.price = price;
+        security.priceDate = priceDate;
+        if (!save()) {
+          Object.assign(security, previousSecurity);
+          render();
+          return;
+        }
+        render();
+        document.getElementById("investment-price-dialog").close();
+      });
       document.getElementById("export-data").addEventListener("click", downloadBackup);
       document.getElementById("csv-file").addEventListener("change", async e => {
         const file = e.target.files && e.target.files[0];
@@ -1528,8 +1893,19 @@
       document.getElementById("account-form").addEventListener("submit", e => {
         e.preventDefault();
         const type = document.getElementById("account-type").value;
-        state.accounts.push({ id: id("acc"), name: document.getElementById("account-name").value.trim(), type, opening: Number(document.getElementById("account-opening").value), interest: type === "Savings" ? Number(document.getElementById("account-interest").value || 0) : 0 });
-        save(); render(); e.target.reset(); document.getElementById("interest-wrap").hidden = true; document.getElementById("account-dialog").close();
+        const opening = Number(document.getElementById("account-opening").value);
+        if (!Number.isFinite(opening) || type === "Investment cash" && opening < 0) {
+          alert("Enter a valid starting balance. Investment cash can't start below zero.");
+          return;
+        }
+        const previousAccounts = state.accounts;
+        state.accounts = previousAccounts.concat({ id: id("acc"), name: document.getElementById("account-name").value.trim(), type, opening, interest: type === "Savings" ? Number(document.getElementById("account-interest").value || 0) : 0 });
+        if (!save()) {
+          state.accounts = previousAccounts;
+          render();
+          return;
+        }
+        render(); e.target.reset(); document.getElementById("interest-wrap").hidden = true; document.getElementById("account-dialog").close();
       });
       document.getElementById("budget-form").addEventListener("submit", e => {
         e.preventDefault();
@@ -1555,6 +1931,38 @@
         const goal = e.target.closest("[data-delete-goal]");
         const adjustment = e.target.closest("[data-delete-adjustment]");
         const reconcile = e.target.closest("[data-reconcile-account]");
+        const updatePrice = e.target.closest("[data-update-price]");
+        const recordSecurity = e.target.closest("[data-record-security]");
+        const deleteSecurity = e.target.closest("[data-delete-security]");
+        if (updatePrice) {
+          const security = state.securities.find(item => item.id === updatePrice.dataset.updatePrice);
+          if (!security) return;
+          document.getElementById("price-security-id").value = security.id;
+          document.getElementById("investment-price-value").value = security.price || "";
+          document.getElementById("investment-price-updated").value = isoToday;
+          document.getElementById("investment-price-dialog").showModal();
+          return;
+        } else if (recordSecurity) {
+          if (!state.accounts.some(a => a.type === "Investment cash")) { alert("Create an investment cash account first."); return; }
+          document.getElementById("investment-activity-form").reset();
+          document.getElementById("investment-activity-type").value = "Buy";
+          document.getElementById("investment-activity-date").value = isoToday;
+          document.getElementById("investment-fees").value = "0";
+          document.getElementById("investment-activity-security").value = recordSecurity.dataset.recordSecurity;
+          updateInvestmentActivityFields();
+          document.getElementById("investment-activity-dialog").showModal();
+          return;
+        } else if (deleteSecurity) {
+          const security = state.securities.find(item => item.id === deleteSecurity.dataset.deleteSecurity);
+          if (!security) return;
+          if (securityActivities(security).length) { alert("This investment has activity and can't be removed."); return; }
+          if (!confirm("Remove " + security.symbol + " from your investment list?")) return;
+          const previousSecurities = state.securities;
+          state.securities = previousSecurities.filter(item => item.id !== security.id);
+          if (!save()) { state.securities = previousSecurities; render(); return; }
+          render();
+          return;
+        }
         if (editTx) {
           const transaction = state.transactions.find(t => t.id === editTx.dataset.editTx);
           if (transaction) openTransactionForm(transaction);
@@ -1571,8 +1979,9 @@
           const referenced = state.transactions.some(t => t.accountId === acc.dataset.deleteAccount || t.fromId === acc.dataset.deleteAccount || t.toId === acc.dataset.deleteAccount) ||
             state.recurring.some(r => r.accountId === acc.dataset.deleteAccount) ||
             state.adjustments.some(a => a.accountId === acc.dataset.deleteAccount) ||
-            state.goals.some(g => g.accountId === acc.dataset.deleteAccount);
-          if (referenced) { alert("This account is used by transactions, adjustments, recurring schedules, or savings goals. Remove those references before deleting the account."); return; }
+            state.goals.some(g => g.accountId === acc.dataset.deleteAccount) ||
+            state.securities.some(security => security.accountId === acc.dataset.deleteAccount);
+          if (referenced) { alert("This account is used by transactions, adjustments, recurring schedules, savings goals, or investments. Remove those references before deleting the account."); return; }
           if (confirm("Delete this account?")) state.accounts = state.accounts.filter(a => a.id !== acc.dataset.deleteAccount);
         } else return;
         save(); render();
