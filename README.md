@@ -45,9 +45,15 @@ are protected from deletion.
   tracking only and are not tax advice.
 - Switch between light and dark mode from Settings. The theme preference is
   saved separately in the current browser and is not included in finance backups.
+- Add household members and assign accounts as personal, joint, or unassigned.
+  Investments inherit the owner of their investment cash account. Transfers
+  from personal accounts into joint accounts appear in a current-budget-period
+  contribution summary and remain transfers rather than income.
 
 All tools run locally in the browser. The app does not synchronize data between
 devices automatically; use a JSON backup to move data between browsers.
+Household members are labels managed by the person using the dashboard, not
+separate users or logins.
 
 ## Run locally
 

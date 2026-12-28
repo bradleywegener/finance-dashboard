@@ -126,6 +126,13 @@
     .account-type { font-size: 10px; color: var(--muted); margin-top: 4px; }
     .account-balance { font-size: 12px; font-weight: 660; text-align: right; }
     .account-rate { color: var(--muted); font-size: 10px; margin-top: 4px; text-align: right; }
+    .account-groups { display: grid; gap: 20px; }
+    .account-group-heading { color: var(--muted); font-size: 13px; font-weight: 650; margin: 0 0 10px; }
+    .account-group-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .member-row { align-items: center; }
+    .member-name-input { width: min(250px, 42vw); border: 1px solid var(--control-border); border-radius: 8px; background: var(--control); padding: 8px 10px; color: var(--ink); }
+    .member-actions { display: flex; align-items: center; gap: 6px; }
+    .account-owner-field { margin: 12px 0; }
     .category-manager-list { max-height: 300px; overflow-y: auto; margin-top: 12px; }
     .category-manager-row { align-items: center; }
     .category-manager-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
@@ -178,6 +185,7 @@
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .investment-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .two-col { grid-template-columns: 1fr; }
+      .account-group-cards { grid-template-columns: 1fr; }
     }
     @media (max-width: 620px) {
       .shell { display: block; }
@@ -326,9 +334,14 @@
       </section>
 
       <section class="view" id="view-accounts">
-        <div class="section-head"><div><h2>Accounts</h2><p class="section-subtitle">Starting balances and current account totals</p></div><button class="btn btn-primary" data-open="account-dialog">＋ Add account</button></div>
+        <div class="section-head"><div><h2>Accounts</h2><p class="section-subtitle">Personal and joint accounts, grouped by owner</p></div><button class="btn btn-primary" data-open="account-dialog">＋ Add account</button></div>
         <div class="grid stats" id="accounts-summary"></div>
-        <div class="grid two-col" id="accounts-list"></div>
+        <article class="card">
+          <div class="section-head"><div><h2>Contributions to joint accounts</h2><p class="section-subtitle" id="joint-contribution-period"></p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Contributed by</th><th class="amount">Transferred in</th></tr></thead><tbody id="joint-contributions"></tbody></table></div>
+          <p class="notice">Shows transfers from person-owned accounts into joint accounts. These transfers are not counted as household income.</p>
+        </article>
+        <div id="accounts-list" class="account-groups"></div>
       </section>
 
       <section class="view" id="view-investments">
@@ -336,7 +349,7 @@
         <div class="grid investment-summary" id="investment-summary"></div>
         <article class="card">
           <div class="section-head"><div><h2>Holdings</h2><p class="section-subtitle">Market values use your latest manually entered price</p></div><button class="btn btn-sm" id="record-investment-activity">＋ Record activity</button></div>
-          <div class="table-wrap"><table><thead><tr><th>Investment</th><th>Cash account</th><th class="amount">Units</th><th class="amount">Avg. cost</th><th class="amount">Price</th><th class="amount">Market value</th><th class="amount">Unrealized gain</th><th>Price updated</th><th>Actions</th></tr></thead><tbody id="investment-holdings"></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th>Investment</th><th>Cash account / owner</th><th class="amount">Units</th><th class="amount">Avg. cost</th><th class="amount">Price</th><th class="amount">Market value</th><th class="amount">Unrealized gain</th><th>Price updated</th><th>Actions</th></tr></thead><tbody id="investment-holdings"></tbody></table></div>
         </article>
         <article class="card" style="margin-top:16px">
           <div class="section-head"><div><h2>Investment cash accounts</h2><p class="section-subtitle">Fund these from your other accounts using a transfer</p></div></div>
@@ -344,7 +357,7 @@
         </article>
         <article class="card" style="margin-top:16px">
           <div class="section-head"><div><h2>Investment activity</h2><p class="section-subtitle">Buys, sells, dividends, and distributions</p></div></div>
-          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Investment</th><th>Cash account</th><th>Activity</th><th class="amount">Units / price</th><th class="amount">Fees</th><th class="amount">Cash change</th></tr></thead><tbody id="investment-activity"></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Investment</th><th>Cash account / owner</th><th>Activity</th><th class="amount">Units / price</th><th class="amount">Fees</th><th class="amount">Cash change</th></tr></thead><tbody id="investment-activity"></tbody></table></div>
         </article>
         <p class="notice">Portfolio values are estimates based on prices you enter. This tool is for tracking only, not tax or investment advice.</p>
       </section>
@@ -358,7 +371,7 @@
         <div class="section-head"><div><h2>Import / export</h2><p class="section-subtitle">Move your dashboard data between browsers and devices</p></div></div>
         <div class="grid two-col">
           <article class="card">
-            <div class="section-head"><div><h2>Export a backup</h2><p class="section-subtitle">Download your accounts, transactions, budgets, and recurring schedules as a JSON file.</p></div></div>
+            <div class="section-head"><div><h2>Export a backup</h2><p class="section-subtitle">Download household members, account ownership, transactions, budgets, and recurring schedules as a JSON file.</p></div></div>
             <button class="btn btn-primary" id="export-data">Download backup</button>
             <p class="notice">Keep the downloaded file somewhere secure. It contains your financial data and is not encrypted.</p>
           </article>
@@ -394,6 +407,15 @@
             <label class="theme-switch"><input id="theme-toggle" type="checkbox" role="switch" aria-label="Dark mode"><span></span></label>
           </div>
           <p class="notice" id="theme-status" role="status" aria-live="polite"></p>
+        </article>
+        <article class="card" style="margin-top:16px">
+          <div class="section-head"><div><h2>Household members</h2><p class="section-subtitle">Add people to assign their own accounts. This dashboard is managed by one person; members are labels, not separate logins.</p></div></div>
+          <form id="member-form" class="toolbar">
+            <div class="field"><label for="member-name">Person's name</label><input id="member-name" maxlength="40" placeholder="e.g. Alex" required></div>
+            <button type="submit" class="btn btn-primary">Add person</button>
+          </form>
+          <div id="member-list"></div>
+          <p class="notice">Existing accounts start as Unassigned. Choose an owner or mark them Joint on the Accounts page. Changing an account owner also changes how its past transfers are attributed.</p>
         </article>
       </section>
     </main>
@@ -439,6 +461,7 @@
       <form id="account-form"><div class="form-grid">
         <div class="field wide"><label for="account-name">Account name</label><input id="account-name" maxlength="40" placeholder="e.g. Everyday account" required></div>
         <div class="field"><label for="account-type">Account type</label><select id="account-type"><option value="Transactions">Transactions</option><option value="Savings">Savings</option><option value="Investment cash">Investment cash</option></select></div>
+        <div class="field"><label for="account-owner">Owner</label><select id="account-owner" required><option value="" selected>Choose account owner</option></select></div>
         <div class="field"><label for="account-opening">Starting balance</label><input id="account-opening" type="number" step="0.01" value="0" required></div>
         <div class="field wide" id="interest-wrap" hidden><label for="account-interest">Interest rate (% p.a.)</label><input id="account-interest" type="number" min="0" max="100" step="0.01" value="0"></div>
       </div><div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" type="submit">Create account</button></div></form>
@@ -551,11 +574,12 @@
       const STORAGE_KEY = "ledger-finance-dashboard-v1";
       const THEME_STORAGE_KEY = "ledger-finance-dashboard-theme";
       const BACKUP_FORMAT = "ledger-finance-dashboard";
-      const BACKUP_VERSION = 3;
+      const BACKUP_VERSION = 4;
       const DEFAULT_CATEGORIES = ["Housing", "Groceries", "Utilities", "Transport", "Subscriptions", "Health", "Dining", "Salary", "Freelance", "Other"];
       const today = new Date();
       const isoToday = localDate(today);
       const defaultState = {
+        members: [],
         accounts: [
           { id: "acc-everyday", name: "Everyday account", type: "Transactions", opening: 3240.50, interest: 0 },
           { id: "acc-savings", name: "Rainy day savings", type: "Savings", opening: 8250, interest: 4.25 }
@@ -606,8 +630,14 @@
       function normalizeState(value) {
         if (!value || !Array.isArray(value.accounts) || !Array.isArray(value.transactions)) throw new Error("Saved finance data is invalid.");
         const budgetPeriod = ["weekly", "fortnightly", "monthly"].includes(value.budgetPeriod) ? value.budgetPeriod : "fortnightly";
+        const members = Array.isArray(value.members) ? value.members : [];
+        const memberIds = new Set(members.map(member => member.id));
         return {
-          accounts: value.accounts,
+          members,
+          accounts: value.accounts.map(a => ({
+            ...a,
+            ownerId: a.ownerId === "joint" || memberIds.has(a.ownerId) ? a.ownerId : null
+          })),
           transactions: value.transactions,
           adjustments: Array.isArray(value.adjustments) ? value.adjustments : [],
           securities: Array.isArray(value.securities) ? value.securities : [],
@@ -630,13 +660,14 @@
       }
       function isFiniteNumber(value) { return typeof value === "number" && Number.isFinite(value); }
       function validateBackup(backup) {
-        if (!backup || backup.format !== BACKUP_FORMAT || ![1, 2, BACKUP_VERSION].includes(backup.version) || !backup.data) {
+        if (!backup || backup.format !== BACKUP_FORMAT || ![1, 2, 3, BACKUP_VERSION].includes(backup.version) || !backup.data) {
           throw new Error("This is not a supported Ledger backup file.");
         }
         const data = {
           ...backup.data,
           adjustments: Array.isArray(backup.data.adjustments) ? backup.data.adjustments : [],
           goals: Array.isArray(backup.data.goals) ? backup.data.goals : [],
+          members: backup.data.members === undefined ? [] : backup.data.members,
           securities: Array.isArray(backup.data.securities) ? backup.data.securities : [],
           investmentActivities: Array.isArray(backup.data.investmentActivities) ? backup.data.investmentActivities : []
         };
@@ -651,17 +682,29 @@
             new Set(data.categories).size !== data.categories.length) {
           throw new Error("The backup has an invalid category list.");
         }
-        if (!Array.isArray(data.accounts) || !Array.isArray(data.transactions) ||
+        if (!Array.isArray(data.members) || !Array.isArray(data.accounts) || !Array.isArray(data.transactions) ||
             !Array.isArray(data.adjustments) || !Array.isArray(data.budgets) ||
             !Array.isArray(data.recurring) || !Array.isArray(data.goals)) {
           throw new Error("The backup is missing one or more data collections.");
         }
+        const memberIds = new Set();
+        const memberNames = new Set();
+        data.members.forEach(member => {
+          const normalizedName = member && typeof member.name === "string" ? member.name.trim().toLowerCase() : "";
+          if (!member || typeof member.id !== "string" || !member.id || ["joint", "unassigned"].includes(member.id) || memberIds.has(member.id) ||
+              !normalizedName || memberNames.has(normalizedName)) {
+            throw new Error("The backup contains an invalid or duplicate household member.");
+          }
+          memberIds.add(member.id);
+          memberNames.add(normalizedName);
+        });
         const accountIds = new Set();
         data.accounts.forEach(a => {
           if (!a || typeof a.id !== "string" || !a.id || accountIds.has(a.id) ||
               typeof a.name !== "string" || !a.name.trim() ||
               !["Transactions", "Savings", "Investment cash"].includes(a.type) ||
-              !isFiniteNumber(a.opening) || !isFiniteNumber(a.interest) || a.interest < 0) {
+              !isFiniteNumber(a.opening) || !isFiniteNumber(a.interest) || a.interest < 0 ||
+              a.ownerId !== undefined && a.ownerId !== null && a.ownerId !== "joint" && !memberIds.has(a.ownerId)) {
             throw new Error("The backup contains an invalid or duplicate account.");
           }
           accountIds.add(a.id);
@@ -810,7 +853,7 @@
         try { backup = JSON.parse(text); }
         catch (error) { throw new Error("The selected file is not valid JSON."); }
         const importedState = validateBackup(backup);
-        const count = importedState.accounts.length + importedState.transactions.length +
+        const count = importedState.members.length + importedState.accounts.length + importedState.transactions.length +
           importedState.adjustments.length + importedState.budgets.length +
           importedState.recurring.length + importedState.goals.length +
           importedState.securities.length + importedState.investmentActivities.length;
@@ -872,6 +915,41 @@
       }
       function id(prefix) { return prefix + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
       function account(idValue) { return state.accounts.find(a => a.id === idValue); }
+      function accountOwnerOptions() {
+        return [{ value: "joint", label: "Joint household" }, { value: "unassigned", label: "Unassigned" }]
+          .concat(state.members.map(member => ({ value: member.id, label: member.name })));
+      }
+      function accountOwnerLabel(accountRecord) {
+        if (!accountRecord || !accountRecord.ownerId) return "Unassigned";
+        if (accountRecord.ownerId === "joint") return "Joint household";
+        const owner = state.members.find(member => member.id === accountRecord.ownerId);
+        return owner ? owner.name : "Unassigned";
+      }
+      function accountDisplayName(accountRecord) {
+        return accountRecord ? accountRecord.name + " · " + accountOwnerLabel(accountRecord) : "Unknown account";
+      }
+      function accountOwnerGroups() {
+        const groups = [{ ownerId: "joint", label: "Joint household" }]
+          .concat(state.members.map(member => ({ ownerId: member.id, label: member.name })))
+          .concat([{ ownerId: null, label: "Unassigned" }]);
+        return groups.map(group => ({
+          ...group,
+          accounts: state.accounts.filter(a => (a.ownerId || null) === group.ownerId)
+        })).filter(group => group.accounts.length);
+      }
+      function accountGroupBalance(group) {
+        const accountIds = new Set(group.accounts.map(a => a.id));
+        const cash = group.accounts.reduce((sum, a) => sum + balance(a), 0);
+        const holdings = state.securities.filter(security => accountIds.has(security.accountId))
+          .reduce((sum, security) => sum + securityPosition(security).units * Number(security.price || 0), 0);
+        return cash + holdings;
+      }
+      function ownerSelectOptions(currentOwnerId) {
+        const selectedOwnerId = currentOwnerId || "unassigned";
+        return accountOwnerOptions().map(option =>
+          '<option value="' + escapeHtml(option.value) + '"' + (option.value === selectedOwnerId ? " selected" : "") + '>' + escapeHtml(option.label) + '</option>'
+        ).join("");
+      }
       function balance(a) {
         return balanceAsOf(a, "9999-12-31");
       }
@@ -943,7 +1021,7 @@
           options.map(o => '<option value="' + escapeHtml(o.value) + '">' + escapeHtml(o.label) + '</option>').join("");
         if (options.some(o => o.value === previous)) select.value = previous;
       }
-      function accountOptions() { return state.accounts.map(a => ({ value: a.id, label: a.name + " · " + a.type })); }
+      function accountOptions() { return state.accounts.map(a => ({ value: a.id, label: a.name + " · " + a.type + " · " + accountOwnerLabel(a) })); }
       function allCategories() {
         const referenced = state.transactions.map(t => t.category)
           .concat(state.budgets.map(b => b.category), state.recurring.map(r => r.category));
@@ -965,17 +1043,24 @@
           return '<div class="account-row category-manager-row"><div><div class="account-name">' + escapeHtml(category) + '</div><div class="account-type">' + (count ? "Used by " + count + " record(s)" : "Unused") + '</div></div><div class="category-manager-actions"><button type="button" class="btn btn-sm" data-rename-category="' + escapeHtml(category) + '">Rename</button><button type="button" class="delete-btn" data-delete-category="' + escapeHtml(category) + '" aria-label="Delete ' + escapeHtml(category) + '">×</button></div></div>';
         }).join("") : '<div class="empty">No categories yet. Add one above.</div>';
       }
+      function renderMembers() {
+        const members = state.members.slice().sort((a, b) => a.name.localeCompare(b.name));
+        document.getElementById("member-list").innerHTML = members.length ? members.map(member =>
+          '<div class="account-row member-row"><input class="member-name-input" type="text" maxlength="40" value="' + escapeHtml(member.name) + '" data-edit-member="' + escapeHtml(member.id) + '" aria-label="Name for ' + escapeHtml(member.name) + '"><div class="member-actions"><button type="button" class="btn btn-sm" data-save-member="' + escapeHtml(member.id) + '">Save name</button><button type="button" class="delete-btn" data-delete-member="' + escapeHtml(member.id) + '" aria-label="Remove ' + escapeHtml(member.name) + '">×</button></div></div>'
+        ).join("") : '<div class="empty">Add household members here, then assign accounts to them.</div>';
+      }
       function updateSelects() {
-        const standardOptions = state.accounts.filter(a => a.type !== "Investment cash").map(a => ({ value: a.id, label: a.name + " · " + a.type }));
+        const standardOptions = state.accounts.filter(a => a.type !== "Investment cash").map(a => ({ value: a.id, label: a.name + " · " + a.type + " · " + accountOwnerLabel(a) }));
         const allAccountOptions = accountOptions();
+        setSelect(document.getElementById("account-owner"), accountOwnerOptions(), "Choose account owner");
         ["tx-account", "rec-account", "csv-account"].forEach(idName => {
           setSelect(document.getElementById(idName), standardOptions, "Choose account");
         });
         ["tx-from", "tx-to", "tx-filter-account", "reconcile-account"].forEach(idName =>
           setSelect(document.getElementById(idName), allAccountOptions, idName === "tx-filter-account" ? "All accounts" : "Choose account")
         );
-        setSelect(document.getElementById("goal-account"), state.accounts.filter(a => a.type === "Savings" && !state.goals.some(g => g.accountId === a.id)).map(a => ({ value: a.id, label: a.name })), "Choose savings account");
-        const investmentOptions = state.accounts.filter(a => a.type === "Investment cash").map(a => ({ value: a.id, label: a.name }));
+        setSelect(document.getElementById("goal-account"), state.accounts.filter(a => a.type === "Savings" && !state.goals.some(g => g.accountId === a.id)).map(a => ({ value: a.id, label: a.name + " · " + accountOwnerLabel(a) })), "Choose savings account");
+        const investmentOptions = state.accounts.filter(a => a.type === "Investment cash").map(a => ({ value: a.id, label: a.name + " · " + accountOwnerLabel(a) }));
         setSelect(document.getElementById("security-account"), investmentOptions, "Choose investment cash account");
         const securityOptions = state.securities.map(security => {
           const cashAccount = account(security.accountId);
@@ -1149,6 +1234,7 @@
       }
       function render() {
         updateSelects();
+        renderMembers();
         renderCategoryManager();
         renderOverview();
         renderTransactions();
@@ -1176,11 +1262,14 @@
         document.getElementById("stat-upcoming").textContent = fmt(due);
         const recent = state.transactions.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
         document.getElementById("recent-table").innerHTML = recent.length ? recent.map(t => {
-          const label = t.type === "Transfer" ? escapeHtml(account(t.fromId)?.name || "Account") + " → " + escapeHtml(account(t.toId)?.name || "Account") : escapeHtml(account(t.accountId)?.name || "Unknown");
+          const label = t.type === "Transfer" ? escapeHtml(accountDisplayName(account(t.fromId))) + " → " + escapeHtml(accountDisplayName(account(t.toId))) : escapeHtml(accountDisplayName(account(t.accountId)));
           const sign = t.type === "Income" ? "+" : t.type === "Expense" ? "−" : "";
           return "<tr><td>" + prettyDate(t.date) + "</td><td>" + escapeHtml(t.description) + "</td><td>" + label + "</td><td class=\"amount " + (t.type === "Income" ? "positive" : "") + "\">" + sign + fmt(Number(t.amount)) + "</td></tr>";
         }).join("") : emptyRow(4, "No transactions yet");
-        document.getElementById("overview-accounts").innerHTML = state.accounts.length ? state.accounts.slice(0, 5).map(accountRow).join("") : '<div class="empty">Add an account to see its balance.</div>';
+        const accountGroups = accountOwnerGroups();
+        document.getElementById("overview-accounts").innerHTML = accountGroups.length ? accountGroups.map(group =>
+          '<section class="account-owner-group"><h3 class="account-group-heading">' + escapeHtml(group.label) + ' · ' + fmt(accountGroupBalance(group)) + '</h3>' + group.accounts.map(accountRow).join("") + '</section>'
+        ).join("") : '<div class="empty">Add an account to see its balance.</div>';
         const budgetItems = state.budgets.slice(0, 4);
         document.getElementById("overview-budgets").innerHTML = budgetItems.length ? budgetItems.map(b => budgetRow(b, range)).join("") : '<div class="empty">Set a category budget to start tracking.</div>';
         const upcoming = state.recurring.filter(r => daysBetween(isoToday, nextDue(r)) >= 0).sort((a,b) => a.nextDate.localeCompare(b.nextDate)).slice(0, 3);
@@ -1207,7 +1296,7 @@
         const list = state.transactions.filter(t => (!type || t.type === type) && (!from || t.date >= from) && (!to || t.date <= to) &&
           (!acc || t.accountId === acc || t.fromId === acc || t.toId === acc)).sort((a,b) => b.date.localeCompare(a.date));
         document.getElementById("transactions-table").innerHTML = list.length ? list.map(t => {
-          const route = t.type === "Transfer" ? (account(t.fromId)?.name || "Unknown") + " → " + (account(t.toId)?.name || "Unknown") : account(t.accountId)?.name || "Unknown";
+          const route = t.type === "Transfer" ? accountDisplayName(account(t.fromId)) + " → " + accountDisplayName(account(t.toId)) : accountDisplayName(account(t.accountId));
           const sign = t.type === "Income" ? "+" : t.type === "Expense" ? "−" : "";
           return '<tr><td>' + prettyDate(t.date) + '</td><td>' + escapeHtml(t.description) + '</td><td><span class="pill">' + t.type + '</span></td><td>' + escapeHtml(t.category || "—") + '</td><td>' + escapeHtml(route) + '</td><td class="amount ' + (t.type === "Income" ? "positive" : "") + '">' + sign + fmt(Number(t.amount)) + '</td><td><div class="row-actions"><button class="btn btn-sm" data-edit-tx="' + escapeHtml(t.id) + '">Edit</button><button class="delete-btn" data-delete-tx="' + escapeHtml(t.id) + '" aria-label="Delete transaction">×</button></div></td></tr>';
         }).join("") : emptyRow(7, "No transactions match these filters");
@@ -1422,11 +1511,11 @@
         }
         document.getElementById("forecast-accounts").innerHTML = state.accounts.length ? state.accounts.map(a => {
           const projection = projections.get(a.id);
-          return '<tr><td>' + escapeHtml(a.name) + '</td><td>' + fmt(projection.current) + '</td><td>' + fmt(projection.lowest) + '<div class="account-type">' + prettyDate(projection.lowestDate) + '</div></td><td class="amount">' + fmt(projection.ending) + '</td></tr>';
+          return '<tr><td>' + escapeHtml(accountDisplayName(a)) + '</td><td>' + fmt(projection.current) + '</td><td>' + fmt(projection.lowest) + '<div class="account-type">' + prettyDate(projection.lowestDate) + '</div></td><td class="amount">' + fmt(projection.ending) + '</td></tr>';
         }).join("") : emptyRow(4, "Add an account to see a forecast");
         document.getElementById("forecast-range").textContent = prettyDate(isoToday) + " – " + prettyDate(endDate);
         document.getElementById("forecast-events").innerHTML = events.length ? events.map(event =>
-          '<tr><td>' + prettyDate(event.date) + '</td><td>' + escapeHtml(event.description) + '</td><td>' + escapeHtml(account(event.accountId)?.name || "Unknown") + '</td><td class="amount ' + (event.amount >= 0 ? "positive" : "") + '">' + (event.amount >= 0 ? "+" : "−") + fmt(Math.abs(event.amount)) + '</td><td class="amount">' + fmt(event.balanceAfter) + '</td></tr>'
+          '<tr><td>' + prettyDate(event.date) + '</td><td>' + escapeHtml(event.description) + '</td><td>' + escapeHtml(accountDisplayName(account(event.accountId))) + '</td><td class="amount ' + (event.amount >= 0 ? "positive" : "") + '">' + (event.amount >= 0 ? "+" : "−") + fmt(Math.abs(event.amount)) + '</td><td class="amount">' + fmt(event.balanceAfter) + '</td></tr>'
         ).join("") : emptyRow(5, "No scheduled activity in this forecast period");
       }
       function renderAccounts() {
@@ -1435,11 +1524,34 @@
         const savings = state.accounts.filter(a => a.type === "Savings").reduce((s,a) => s + balance(a), 0);
         const cards = [["Total balance incl. investments",fmt(total)],["Savings",fmt(savings)],["Accounts",String(state.accounts.length)]];
         document.getElementById("accounts-summary").innerHTML = cards.map(c => '<article class="card"><div class="stat-top">' + c[0] + '</div><div class="stat-value">' + c[1] + '</div><div class="stat-foot">Current balance</div></article>').join("");
-        document.getElementById("accounts-list").innerHTML = state.accounts.length ? state.accounts.map(a => {
+        const accountCard = a => {
           const adjustments = state.adjustments.filter(item => item.accountId === a.id).sort((left, right) => right.date.localeCompare(left.date));
           const history = adjustments.length ? '<div class="account-type" style="margin-top:14px">Balance adjustments</div>' + adjustments.map(item => '<div class="account-row"><div><div class="account-type">' + prettyDate(item.date) + ' · ' + escapeHtml(item.description) + '</div></div><div style="display:flex;align-items:center;gap:8px"><span class="account-balance">' + (item.amount > 0 ? "+" : "−") + fmt(Math.abs(item.amount)) + '</span><button class="delete-btn" data-delete-adjustment="' + escapeHtml(item.id) + '" aria-label="Remove balance adjustment">×</button></div></div>').join("") : "";
-          return '<article class="card"><div class="section-head"><div><h2>' + escapeHtml(a.name) + '</h2><p class="section-subtitle">' + escapeHtml(a.type) + (a.type === "Investment cash" ? " account · AUD" : " account") + '</p></div><button class="delete-btn" data-delete-account="' + escapeHtml(a.id) + '" aria-label="Remove account">×</button></div><div class="summary-strip"><span>Current balance</span><strong>' + fmt(balance(a)) + '</strong></div><div class="account-row"><div><div class="account-type">Starting balance</div></div><div class="account-balance">' + fmt(Number(a.opening)) + '</div></div>' + (a.type === "Savings" ? '<div class="account-row"><div><div class="account-type">Interest rate</div></div><div class="account-balance">' + Number(a.interest || 0).toFixed(2) + '% p.a.</div></div>' : '') + history + '<div class="notice">Balance includes transactions and reconciliation adjustments. Interest is shown as an account rate, not accrued.</div><button class="btn btn-sm" data-reconcile-account="' + escapeHtml(a.id) + '">Reconcile balance</button></article>';
-        }).join("") : '<article class="card empty">No accounts yet. Create one to start tracking your finances.</article>';
+          return '<article class="card"><div class="section-head"><div><h2>' + escapeHtml(a.name) + '</h2><p class="section-subtitle">' + escapeHtml(a.type) + (a.type === "Investment cash" ? " account · AUD" : " account") + '</p></div><button class="delete-btn" data-delete-account="' + escapeHtml(a.id) + '" aria-label="Remove account">×</button></div><div class="field account-owner-field"><label for="owner-' + escapeHtml(a.id) + '">Account owner</label><select id="owner-' + escapeHtml(a.id) + '" data-account-owner="' + escapeHtml(a.id) + '" aria-label="Owner for ' + escapeHtml(a.name) + '">' + ownerSelectOptions(a.ownerId) + '</select></div><div class="summary-strip"><span>Current balance</span><strong>' + fmt(balance(a)) + '</strong></div><div class="account-row"><div><div class="account-type">Starting balance</div></div><div class="account-balance">' + fmt(Number(a.opening)) + '</div></div>' + (a.type === "Savings" ? '<div class="account-row"><div><div class="account-type">Interest rate</div></div><div class="account-balance">' + Number(a.interest || 0).toFixed(2) + '% p.a.</div></div>' : '') + history + '<div class="notice">Balance includes transactions and reconciliation adjustments. Interest is shown as an account rate, not accrued.</div><button class="btn btn-sm" data-reconcile-account="' + escapeHtml(a.id) + '">Reconcile balance</button></article>';
+        };
+        const groups = accountOwnerGroups();
+        document.getElementById("accounts-list").innerHTML = groups.length ? groups.map(group =>
+          '<section><h3 class="account-group-heading">' + escapeHtml(group.label) + ' · ' + fmt(accountGroupBalance(group)) + '</h3><div class="account-group-cards">' + group.accounts.map(accountCard).join("") + '</div></section>'
+        ).join("") : '<article class="card empty">No accounts yet. Create one to start tracking your finances.</article>';
+        const range = cycleRange(isoToday);
+        document.getElementById("joint-contribution-period").textContent = "Current " + budgetPeriodName(state.budgetPeriod) + " · " + prettyDate(range.start) + " – " + prettyDate(range.end);
+        const contributions = new Map();
+        state.transactions.filter(t => t.type === "Transfer" && t.date >= range.start && t.date <= range.end).forEach(transaction => {
+          const source = account(transaction.fromId);
+          const destination = account(transaction.toId);
+          if (!source || !destination || destination.ownerId !== "joint" || source.ownerId === "joint") return;
+          const ownerId = source.ownerId || "";
+          contributions.set(ownerId, (contributions.get(ownerId) || 0) + Number(transaction.amount));
+        });
+        const contributionRows = Array.from(contributions, ([ownerId, amount]) => ({
+          label: ownerId ? (state.members.find(member => member.id === ownerId)?.name || "Unassigned") : "Unassigned",
+          amount
+        })).sort((a, b) => a.label.localeCompare(b.label));
+        const contributionTotal = contributionRows.reduce((sum, row) => sum + row.amount, 0);
+        document.getElementById("joint-contributions").innerHTML = contributionRows.length
+          ? contributionRows.map(row => '<tr><td>' + escapeHtml(row.label) + '</td><td class="amount">' + fmt(row.amount) + '</td></tr>').join("") +
+            '<tr class="budget-history-total"><td>Total contributed</td><td class="amount">' + fmt(contributionTotal) + '</td></tr>'
+          : emptyRow(2, state.accounts.some(a => a.ownerId === "joint") ? "No contributions to joint accounts in this budget period" : "Assign an account as Joint household to track contributions");
       }
       function renderInvestments() {
         const totals = investmentTotals();
@@ -1460,18 +1572,20 @@
           const marketValue = position.units * Number(security.price || 0);
           const gain = marketValue - position.costBasis;
           const deleteButton = securityActivities(security).length ? "" : '<button class="delete-btn" data-delete-security="' + escapeHtml(security.id) + '" aria-label="Remove ' + escapeHtml(security.symbol) + '">×</button>';
-          return '<tr><td><strong>' + escapeHtml(security.symbol) + '</strong><div class="account-type">' + escapeHtml(security.name) + '</div></td><td>' + escapeHtml(account(security.accountId)?.name || "Unknown") + '</td><td class="amount">' + Number(position.units).toFixed(4) + '</td><td class="amount">' + fmt(position.averageCost) + '</td><td class="amount">' + (security.price > 0 ? fmt(security.price) : "—") + '</td><td class="amount">' + fmt(marketValue) + '</td><td class="amount ' + (gain >= 0 ? "positive" : "negative") + '">' + fmt(gain) + '</td><td>' + (security.priceDate ? prettyDate(security.priceDate) : "Not updated") + '</td><td><div class="row-actions"><button class="btn btn-sm" data-update-price="' + escapeHtml(security.id) + '">Update price</button><button class="btn btn-sm" data-record-security="' + escapeHtml(security.id) + '">Activity</button>' + deleteButton + '</div></td></tr>';
+          const cashAccount = account(security.accountId);
+          return '<tr><td><strong>' + escapeHtml(security.symbol) + '</strong><div class="account-type">' + escapeHtml(security.name) + '</div></td><td>' + escapeHtml(cashAccount?.name || "Unknown") + '<div class="account-type">' + escapeHtml(accountOwnerLabel(cashAccount)) + '</div></td><td class="amount">' + Number(position.units).toFixed(4) + '</td><td class="amount">' + fmt(position.averageCost) + '</td><td class="amount">' + (security.price > 0 ? fmt(security.price) : "—") + '</td><td class="amount">' + fmt(marketValue) + '</td><td class="amount ' + (gain >= 0 ? "positive" : "negative") + '">' + fmt(gain) + '</td><td>' + (security.priceDate ? prettyDate(security.priceDate) : "Not updated") + '</td><td><div class="row-actions"><button class="btn btn-sm" data-update-price="' + escapeHtml(security.id) + '">Update price</button><button class="btn btn-sm" data-record-security="' + escapeHtml(security.id) + '">Activity</button>' + deleteButton + '</div></td></tr>';
         }).join("") : emptyRow(9, "No share or ETF holdings yet. Add an investment cash account, then add a share or ETF and record a buy.");
         const cashAccounts = state.accounts.filter(a => a.type === "Investment cash");
         document.getElementById("investment-cash-accounts").innerHTML = cashAccounts.length ? cashAccounts.map(a =>
-          '<div class="account-row"><div><div class="account-name">' + escapeHtml(a.name) + '</div><div class="account-type">Investment cash · fund via account transfer</div></div><div class="account-balance">' + fmt(balance(a)) + '</div></div>'
+          '<div class="account-row"><div><div class="account-name">' + escapeHtml(a.name) + '</div><div class="account-type">' + escapeHtml(accountOwnerLabel(a)) + ' · fund via account transfer</div></div><div class="account-balance">' + fmt(balance(a)) + '</div></div>'
         ).join("") : '<div class="empty">Create an investment cash account to start. Transfer money into it from an existing account.</div>';
         const activities = state.investmentActivities.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
         document.getElementById("investment-activity").innerHTML = activities.length ? activities.map(activity => {
           const security = state.securities.find(item => item.id === activity.securityId);
           const cashChange = investmentCashDelta(activity);
           const unitsAndPrice = activity.type === "Distribution" ? fmt(activity.amount) : Number(activity.units).toFixed(4) + " × " + fmt(activity.price);
-          return '<tr><td>' + prettyDate(activity.date) + '</td><td>' + escapeHtml(security ? security.symbol + " · " + security.name : "Unknown investment") + '</td><td>' + escapeHtml(account(activity.accountId)?.name || "Unknown") + '</td><td>' + escapeHtml(activity.type === "Distribution" ? "Dividend / distribution" : activity.type) + '</td><td class="amount">' + unitsAndPrice + '</td><td class="amount">' + fmt(activity.fees || 0) + '</td><td class="amount ' + (cashChange >= 0 ? "positive" : "negative") + '">' + (cashChange >= 0 ? "+" : "−") + fmt(Math.abs(cashChange)) + '</td></tr>';
+          const cashAccount = account(activity.accountId);
+          return '<tr><td>' + prettyDate(activity.date) + '</td><td>' + escapeHtml(security ? security.symbol + " · " + security.name : "Unknown investment") + '</td><td>' + escapeHtml(cashAccount?.name || "Unknown") + '<div class="account-type">' + escapeHtml(accountOwnerLabel(cashAccount)) + '</div></td><td>' + escapeHtml(activity.type === "Distribution" ? "Dividend / distribution" : activity.type) + '</td><td class="amount">' + unitsAndPrice + '</td><td class="amount">' + fmt(activity.fees || 0) + '</td><td class="amount ' + (cashChange >= 0 ? "positive" : "negative") + '">' + (cashChange >= 0 ? "+" : "−") + fmt(Math.abs(cashChange)) + '</td></tr>';
         }).join("") : emptyRow(7, "No investment activity recorded yet");
       }
       function projectGoal(goal) {
@@ -1601,6 +1715,66 @@
       }));
       document.getElementById("transaction-shortcut").addEventListener("click", () => openTransactionForm(null));
       document.getElementById("account-shortcut").addEventListener("click", () => document.getElementById("account-dialog").showModal());
+      document.getElementById("member-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const name = document.getElementById("member-name").value.trim();
+        if (!name) { alert("Enter a person's name."); return; }
+        if (state.members.some(member => member.name.toLowerCase() === name.toLowerCase())) {
+          alert("A household member with this name already exists.");
+          return;
+        }
+        const previousMembers = state.members;
+        state.members = previousMembers.concat({ id: id("member"), name });
+        if (!save()) {
+          state.members = previousMembers;
+          render();
+          return;
+        }
+        render();
+        e.target.reset();
+      });
+      document.getElementById("member-list").addEventListener("click", e => {
+        const saveButton = e.target.closest("[data-save-member]");
+        const deleteButton = e.target.closest("[data-delete-member]");
+        if (saveButton) {
+          const member = state.members.find(item => item.id === saveButton.dataset.saveMember);
+          const input = Array.from(document.querySelectorAll("[data-edit-member]")).find(item => item.dataset.editMember === saveButton.dataset.saveMember);
+          if (!member || !input) return;
+          const name = input.value.trim();
+          if (!name) { alert("Enter a person's name."); return; }
+          if (state.members.some(item => item.id !== member.id && item.name.toLowerCase() === name.toLowerCase())) {
+            alert("A household member with this name already exists.");
+            return;
+          }
+          const previousName = member.name;
+          member.name = name;
+          if (!save()) member.name = previousName;
+          render();
+          return;
+        }
+        if (deleteButton) {
+          const memberId = deleteButton.dataset.deleteMember;
+          if (state.accounts.some(item => item.ownerId === memberId)) {
+            alert("Reassign this person's accounts before removing them.");
+            return;
+          }
+          if (!confirm("Remove this household member?")) return;
+          const previousMembers = state.members;
+          state.members = previousMembers.filter(member => member.id !== memberId);
+          if (!save()) state.members = previousMembers;
+          render();
+        }
+      });
+      document.getElementById("accounts-list").addEventListener("change", e => {
+        const ownerSelect = e.target.closest("[data-account-owner]");
+        if (!ownerSelect) return;
+        const accountRecord = account(ownerSelect.dataset.accountOwner);
+        if (!accountRecord) return;
+        const previousOwnerId = accountRecord.ownerId || null;
+        accountRecord.ownerId = ownerSelect.value === "unassigned" ? null : ownerSelect.value;
+        if (!save()) accountRecord.ownerId = previousOwnerId;
+        render();
+      });
       document.getElementById("add-investment-cash").addEventListener("click", () => {
         document.getElementById("account-form").reset();
         document.getElementById("account-type").value = "Investment cash";
@@ -1993,7 +2167,14 @@
           return;
         }
         const previousAccounts = state.accounts;
-        state.accounts = previousAccounts.concat({ id: id("acc"), name: document.getElementById("account-name").value.trim(), type, opening, interest: type === "Savings" ? Number(document.getElementById("account-interest").value || 0) : 0 });
+        state.accounts = previousAccounts.concat({
+          id: id("acc"),
+          name: document.getElementById("account-name").value.trim(),
+          type,
+          opening,
+          interest: type === "Savings" ? Number(document.getElementById("account-interest").value || 0) : 0,
+          ownerId: document.getElementById("account-owner").value === "unassigned" ? null : document.getElementById("account-owner").value
+        });
         if (!save()) {
           state.accounts = previousAccounts;
           render();
