@@ -43,6 +43,8 @@ are protected from deletion.
   Realized and unrealized gains use weighted-average cost tracking, and cash
   dividends or distributions are summarized separately. These figures are for
   tracking only and are not tax advice.
+- Switch between light and dark mode from Settings. The theme preference is
+  saved separately in the current browser and is not included in finance backups.
 
 All tools run locally in the browser. The app does not synchronize data between
 devices automatically; use a JSON backup to move data between browsers.
